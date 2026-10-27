@@ -1,0 +1,74 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0b0710;
+  --bg-2: #120a1a;
+  --card: #180f22;
+  --card-2: #1f1430;
+  --border: #2a1c3d;
+  --text: #f4eefb;
+  --muted: #9a8ab0;
+  --pink: #ff2fb0;
+  --purple: #a020f0;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'IBM Plex Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3 { font-family: 'Outfit', sans-serif; }
+
+.gradient-brand {
+  background-image: linear-gradient(135deg, #ff2fb0 0%, #a020f0 100%);
+}
+.gradient-text {
+  background-image: linear-gradient(135deg, #ff2fb0 0%, #c65cff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.card-surface {
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.btn-key {
+  transition: transform .12s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.btn-key:active { transform: scale(0.94); }
+
+.pin-dot {
+  transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.shake { animation: shake .4s ease; }
+@keyframes shake {
+  0%,100%{ transform: translateX(0);} 20%{transform:translateX(-8px);} 40%{transform:translateX(8px);} 60%{transform:translateX(-6px);} 80%{transform:translateX(6px);}
+}
+
+.fade-in { animation: fadeIn .5s ease both; }
+@keyframes fadeIn { from{opacity:0; transform: translateY(10px);} to{opacity:1; transform:translateY(0);} }
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2e2040; border-radius: 8px; }
+
+::selection { background: rgba(255,47,176,.35); }

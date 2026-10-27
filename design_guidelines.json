@@ -1,0 +1,90 @@
+{
+  "theme": "dark",
+  "archetype": "ELECTRIC & NEON / DARK FUCHSIA",
+  "typography": {
+    "headings": {
+      "fontFamily": "Outfit, sans-serif",
+      "strategy": "Bold, tracking-tight, neon-like text-shadows for main emphasis.",
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight text-white font-black",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight text-fuchsia-400 font-bold",
+      "h3": "text-xl sm:text-2xl tracking-tight text-zinc-100 font-semibold"
+    },
+    "body": {
+      "fontFamily": "IBM Plex Sans, sans-serif",
+      "strategy": "Clean, legible, high-contrast geometric sans.",
+      "base": "text-base text-zinc-300 leading-relaxed",
+      "small": "text-sm text-zinc-400"
+    }
+  },
+  "colors": {
+    "background": {
+      "default": "bg-zinc-950",
+      "surface": "bg-zinc-900/80",
+      "glass": "bg-zinc-900/60 backdrop-blur-xl border border-white/10"
+    },
+    "primary": {
+      "default": "bg-fuchsia-600",
+      "hover": "hover:bg-fuchsia-500",
+      "text": "text-fuchsia-400",
+      "border": "border-fuchsia-500/50"
+    },
+    "text": {
+      "primary": "text-white",
+      "secondary": "text-zinc-400",
+      "muted": "text-zinc-500"
+    },
+    "status": {
+      "error": "text-red-400 bg-red-950/50 border border-red-500/20",
+      "success": "text-emerald-400 bg-emerald-950/50 border border-emerald-500/20"
+    }
+  },
+  "visual_enhancers": {
+    "borders": "1px solid border-white/10 for generic containers. border-fuchsia-500/50 for active/selected items.",
+    "shadows": "shadow-[0_0_15px_rgba(192,38,211,0.3)] for primary actions. shadow-none for flat elements.",
+    "radius": "rounded-2xl for main cards and panels, rounded-full for pill-shaped buttons."
+  },
+  "components": {
+    "buttons": {
+      "primary": "rounded-full bg-fuchsia-600 text-white font-semibold py-3 px-8 transition-all duration-300 hover:bg-fuchsia-500 hover:shadow-[0_0_20px_rgba(192,38,211,0.5)] hover:-translate-y-0.5 disabled:opacity-50 disabled:pointer-events-none",
+      "secondary": "rounded-full bg-zinc-800 text-white font-semibold py-3 px-8 transition-all duration-300 hover:bg-zinc-700 border border-white/10 disabled:opacity-50",
+      "outline": "rounded-full bg-transparent text-fuchsia-400 border border-fuchsia-500/50 hover:bg-fuchsia-500/10 transition-all duration-300 font-semibold"
+    },
+    "inputs": {
+      "text": "bg-zinc-900 border border-zinc-800 text-white placeholder-zinc-500 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-fuchsia-500/50 focus:border-transparent transition-all w-full text-base"
+    },
+    "gallery_item": {
+      "container": "relative group rounded-2xl overflow-hidden bg-zinc-900 aspect-[3/4] border border-white/5 transition-transform duration-300 hover:scale-[1.02]",
+      "overlay": "absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4",
+      "selected": "ring-2 ring-fuchsia-500 ring-offset-2 ring-offset-zinc-950"
+    }
+  },
+  "layouts": {
+    "gallery_grid": "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6",
+    "control_panel": "flex flex-col gap-6 p-6 bg-zinc-900/50 backdrop-blur-md rounded-3xl border border-white/10 w-full mb-8 shadow-xl"
+  },
+  "specific_instructions": {
+    "video_generation": {
+      "feature": "Aggiungi pulsante 'Genera Video'",
+      "ui_flow": "When a photo is selected in the gallery, show the 'Genera Video' action block. The block must include a toggle/select for duration (3s or 5s). Upon clicking 'Genera Video', immediately trigger fal.ai video generation without confirmation dialogs. The resulting video must be saved into the mixed media gallery alongside photos.",
+      "test_ids": ["btn-genera-video", "select-video-duration"]
+    },
+    "photo_generation": {
+      "feature": "Rinomina in 'Genera nuove foto' e implementa flusso tema + batch",
+      "ui_flow": "Replace the old batch button. The new section should present a text input for the 'Tema' (Theme in Italian). Below the input, display three buttons: [1], [3], [5]. Clicking any of these quantity buttons instantly starts generating the photos without confirmation. The initial automated batch generates 10 photos.",
+      "test_ids": ["input-photo-theme", "btn-generate-1", "btn-generate-3", "btn-generate-5"]
+    },
+    "gallery_and_saving": {
+      "feature": "Mixed gallery and Save logic",
+      "ui_flow": "Gallery displays both generated photos and short videos. Remove the '.zip' save option completely. Leave ONLY the 'Salva in Locale' option. Display a label showing the destination path statically: 'Destinazione: C:\\Users\\giakc\\OneDrive\\Immagini'.",
+      "test_ids": ["btn-salva-locale", "label-save-path", "gallery-item-mixed"]
+    }
+  },
+  "universal_guidelines_for_main_agent": {
+    "language": "Italian (IT). All UI copy must be in Italian.",
+    "spacing": "Generous spacing. Use p-6, p-8, gap-6 to let elements breathe. Avoid cluttered dashboards.",
+    "animations": "Micro-interactions are mandatory. Use hover states (transform, opacity, box-shadow) but EXCLUDE transforms from universal `transition-all`. Use `transition: transform 0.2s ease, opacity 0.2s ease` to avoid layout thrashing.",
+    "transparency": "NEVER use a fully transparent background for headers, overlays, or dropdowns. Always use solid dark colors or heavy backdrop blur (e.g. `bg-zinc-900/80 backdrop-blur-xl`).",
+    "accessibility": "Ensure text contrast meets APCA/WCAG standards (white/fuchsia on zinc-950). Include `aria-hidden` on purely decorative SVG icons. Add focus rings (`focus:ring-2 focus:ring-fuchsia-500`) to all interactive inputs and buttons.",
+    "testing": "All interactive elements, buttons, inputs, and major blocks MUST have a `data-testid` attribute using kebab-case role-based naming."
+  }
+}

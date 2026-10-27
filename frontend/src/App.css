@@ -1,0 +1,10 @@
+.App {
+  min-height: 100vh;
+}
+
+.app-shell {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 18px;
+  min-height: 100vh;
+}
