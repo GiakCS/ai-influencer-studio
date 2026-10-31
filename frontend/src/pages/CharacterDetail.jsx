@@ -114,8 +114,8 @@ export default function CharacterDetail() {
         </div>
       </div>
 
-      <button onClick={() => setGalleryMode('browse')} className="w-full card-surface rounded-xl py-4 font-bold gradient-text mb-5 flex items-center justify-center gap-2 hover:bg-[var(--card-2)] transition-colors" data-testid="open-gallery-button">
-        <Images size={18} className="text-[var(--pink)]" aria-hidden="true" /> Galleria ({(character.media || []).length})
+      <button onClick={() => setGalleryMode('browse')} className="w-full card-surface rounded-xl py-4 font-bold mb-5 flex items-center justify-center gap-2 hover:bg-[var(--card-2)] transition-colors" data-testid="open-gallery-button">
+        <Images size={18} className="text-[var(--pink)]" aria-hidden="true" /> <span className="gradient-text">Galleria ({(character.media || []).length})</span>
       </button>
 
       {latest.length > 0 && (
