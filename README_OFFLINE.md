@@ -11,7 +11,15 @@
 1. Copia `backend/.env.example` in `backend/.env`.
 2. Inserisci `MONGO_URL`, `DB_NAME` ed `EMERGENT_LLM_KEY`.
 3. Installa le dipendenze con `pip install -r backend/requirements.txt`.
+   Il pacchetto `emergentintegrations` non è su PyPI: installalo dall'indice Emergent
+   (`pip install emergentintegrations --extra-index-url https://d33sy5i8bnduwe.cloudfront.net/simple/`).
 4. Avvia FastAPI sulla porta `8001`.
+
+## Test backend
+
+Da `backend/`: `python -m pytest`. I test su prompt, video e API usano un database in
+memoria e servizi simulati, quindi non consumano credito. I test in
+`test_scoped_new_features.py` girano solo se `REACT_APP_BACKEND_URL` punta a un server avviato.
 
 ## Frontend
 

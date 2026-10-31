@@ -1,14 +1,15 @@
 import os
 import base64
 import asyncio
+import inspect
 import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, APIRouter, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorGridFSBucket
@@ -20,9 +21,9 @@ import video_gen
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
-mongo_url = os.environ["MONGO_URL"]
+mongo_url = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ["DB_NAME"]]
+db = client[os.environ.get("DB_NAME", "ai_influencer_studio")]
 media_bucket = AsyncIOMotorGridFSBucket(db, bucket_name="generated_media")
 
 app = FastAPI()
@@ -33,12 +34,25 @@ logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 10
 MAX_PROFILES = 10
+MEDIA_CACHE = "public, max-age=31536000, immutable"
+STREAM_CHUNK = 1024 * 1024
+INTERRUPTED_MSG = "Generazione interrotta dal riavvio del server. Riprova."
+
+# Strong references to running background jobs, so they are not garbage-collected
+_background_tasks: set[asyncio.Task] = set()
+
+
+def _spawn(coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return task
 
 
 # ---------------- Models ----------------
 class CharacterCreate(BaseModel):
-    name: str
-    age: int
+    name: str = Field(min_length=1, max_length=60)
+    age: int = Field(ge=18, le=99)
     ethnicity: str = "Italian"
     body: str = "slim athletic"
     height: str = "170 cm"
@@ -92,7 +106,9 @@ def _char_public(doc: dict) -> dict:
         "batch_done": doc.get("batch_done", 0),
         "batch_total": doc.get("batch_total", 0),
         "batch_theme": doc.get("batch_theme", ""),
+        "batch_failed": doc.get("batch_failed", 0),
         "video_generating": doc.get("video_generating", False),
+        "video_status": doc.get("video_status"),
         "video_error": doc.get("video_error"),
         "video_source_photo_id": doc.get("video_source_photo_id"),
         "created_at": doc.get("created_at"),
@@ -124,23 +140,63 @@ async def _store_video(video_id: str, data: bytes, character_id: str, mime: str)
 
 
 async def _get_image(image_id: str):
-    doc = await db.images.find_one({"id": image_id})
+    doc = await db.images.find_one({"id": image_id, "gridfs_id": {"$exists": False}})
     if not doc:
         return None, None
-    if doc.get("gridfs_id") is not None:
-        stream = await media_bucket.open_download_stream(doc["gridfs_id"])
-        return await stream.read(), doc.get("mime", "video/mp4")
     return base64.b64decode(doc["data"]), doc.get("mime", "image/png")
+
+
+def _parse_range(header: str | None, size: int) -> tuple[int, int] | None:
+    """Parse a single 'bytes=start-end' range. Returns None for a full response."""
+    if not header or not header.startswith("bytes=") or "," in header:
+        return None
+    start_s, _, end_s = header[6:].strip().partition("-")
+    try:
+        if start_s == "":
+            length = int(end_s)
+            if length <= 0:
+                raise ValueError
+            start, end = max(size - length, 0), size - 1
+        else:
+            start = int(start_s)
+            end = int(end_s) if end_s else size - 1
+    except ValueError:
+        raise HTTPException(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+    end = min(end, size - 1)
+    if start > end or start >= size:
+        raise HTTPException(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+    return start, end
+
+
+async def _stream_gridfs(grid_out, start: int, length: int):
+    seeked = grid_out.seek(start)
+    if inspect.isawaitable(seeked):  # sync in Motor, async in some drivers
+        await seeked
+    remaining = length
+    while remaining > 0:
+        chunk = await grid_out.read(min(STREAM_CHUNK, remaining))
+        if not chunk:
+            break
+        remaining -= len(chunk)
+        yield chunk
 
 
 # ---------------- Batch generation ----------------
 async def _run_batch(character_id: str, count: int = BATCH_SIZE, theme: str = ""):
+    try:
+        await _run_batch_inner(character_id, count, theme)
+    except Exception:
+        logger.exception("Batch foto interrotto")
+    finally:
+        await db.characters.update_one({"id": character_id}, {"$set": {"batch_generating": False}})
+
+
+async def _run_batch_inner(character_id: str, count: int, theme: str):
     char = await db.characters.find_one({"id": character_id})
     if not char:
         return
     cover_doc = await db.images.find_one({"id": f"cover-{character_id}"})
     if not cover_doc:
-        await db.characters.update_one({"id": character_id}, {"$set": {"batch_generating": False}})
         return
     cover_b64 = cover_doc["data"]
     scenes = image_gen.theme_scenes(theme, count) if theme else image_gen.batch_scenes(count)
@@ -148,6 +204,8 @@ async def _run_batch(character_id: str, count: int = BATCH_SIZE, theme: str = ""
     for scene in scenes:
         try:
             img_b64, mime = await image_gen.generate_scene(char, cover_b64, scene)
+            if not await db.characters.find_one({"id": character_id}, {"_id": 1}):
+                return  # character deleted meanwhile
             photo_id = str(uuid.uuid4())
             await _store_image(photo_id, img_b64, character_id, "photo", scene, mime)
             await db.photos.insert_one({
@@ -163,24 +221,41 @@ async def _run_batch(character_id: str, count: int = BATCH_SIZE, theme: str = ""
             )
         except Exception as e:
             logger.error(f"Errore generazione scena: {e}")
-            await db.characters.update_one({"id": character_id}, {"$inc": {"batch_done": 1}})
-    await db.characters.update_one({"id": character_id}, {"$set": {"batch_generating": False}})
+            await db.characters.update_one(
+                {"id": character_id}, {"$inc": {"batch_done": 1, "batch_failed": 1}}
+            )
+
+
+async def _set_video_status(character_id: str, status: str):
+    await db.characters.update_one(
+        {"id": character_id, "video_generating": True}, {"$set": {"video_status": status}}
+    )
 
 
 async def _run_video(character_id: str, photo_id: str, duration: int):
+    loop = asyncio.get_running_loop()
+
+    def on_status(status: str):
+        # called from the worker thread
+        asyncio.run_coroutine_threadsafe(_set_video_status(character_id, status), loop)
+
     try:
         source = await db.images.find_one(
             {"id": photo_id, "character_id": character_id, "kind": "photo"},
             {"_id": 0, "data": 1, "mime": 1},
         )
         if not source:
-            raise RuntimeError("Foto sorgente non trovata")
+            raise video_gen.VideoGenerationError("Foto sorgente non trovata")
         video_bytes, mime = await asyncio.to_thread(
             video_gen.generate_video,
             source["data"],
             source.get("mime", "image/jpeg"),
             duration,
+            on_status,
         )
+        if not await db.characters.find_one({"id": character_id}, {"_id": 1}):
+            logger.info("Personaggio eliminato durante la generazione: video scartato")
+            return
         video_id = str(uuid.uuid4())
         await _store_video(video_id, video_bytes, character_id, mime)
         await db.videos.insert_one({
@@ -192,14 +267,21 @@ async def _run_video(character_id: str, photo_id: str, duration: int):
         })
         await db.characters.update_one(
             {"id": character_id},
-            {"$inc": {"video_count": 1}, "$set": {"video_generating": False, "video_error": None}},
+            {"$inc": {"video_count": 1}, "$set": {"video_generating": False, "video_status": None, "video_error": None}},
         )
-    except Exception as exc:
+    except video_gen.VideoGenerationError as exc:
         logger.error("Errore generazione video: %s", exc)
-        await db.characters.update_one(
-            {"id": character_id},
-            {"$set": {"video_generating": False, "video_error": str(exc)[:240]}},
-        )
+        await _fail_video(character_id, str(exc)[:240])
+    except Exception:
+        logger.exception("Errore imprevisto generazione video")
+        await _fail_video(character_id, "Errore interno durante la generazione del video. Riprova.")
+
+
+async def _fail_video(character_id: str, message: str):
+    await db.characters.update_one(
+        {"id": character_id},
+        {"$set": {"video_generating": False, "video_status": None, "video_error": message}},
+    )
 
 
 # ---------------- Routes ----------------
@@ -229,7 +311,9 @@ async def create_character(payload: CharacterCreate):
         "batch_done": 0,
         "batch_total": BATCH_SIZE,
         "batch_theme": "",
+        "batch_failed": 0,
         "video_generating": False,
+        "video_status": None,
         "video_error": None,
         "created_at": datetime.now(timezone.utc),
     })
@@ -242,7 +326,7 @@ async def create_character(payload: CharacterCreate):
     await _store_image(f"cover-{char_id}", cover_b64, char_id, "cover", "", cover_mime)
     await db.characters.insert_one(doc)
     # start batch generation in background
-    asyncio.create_task(_run_batch(char_id))
+    _spawn(_run_batch(char_id))
     return _char_public(doc)
 
 
@@ -302,21 +386,22 @@ async def delete_character(character_id: str):
     status_code=202,
 )
 async def generate_photos(character_id: str, payload: PhotoGenerationRequest):
-    doc = await db.characters.find_one({"id": character_id})
-    if not doc:
-        raise HTTPException(status_code=404, detail="Personaggio non trovato")
-    if doc.get("batch_generating"):
-        raise HTTPException(status_code=409, detail="Un batch è già in generazione.")
-    await db.characters.update_one(
-        {"id": character_id},
+    # atomic claim: two concurrent requests cannot both start a batch
+    claimed = await db.characters.find_one_and_update(
+        {"id": character_id, "batch_generating": {"$ne": True}},
         {"$set": {
             "batch_generating": True,
             "batch_done": 0,
+            "batch_failed": 0,
             "batch_total": payload.count,
-            "batch_theme": " ".join(payload.theme.strip().split()),
+            "batch_theme": payload.theme,
         }},
     )
-    asyncio.create_task(_run_batch(character_id, payload.count, payload.theme))
+    if not claimed:
+        if not await db.characters.find_one({"id": character_id}, {"_id": 1}):
+            raise HTTPException(status_code=404, detail="Personaggio non trovato")
+        raise HTTPException(status_code=409, detail="Un batch è già in generazione.")
+    _spawn(_run_batch(character_id, payload.count, payload.theme))
     return {"ok": True}
 
 
@@ -326,26 +411,28 @@ async def generate_photos(character_id: str, payload: PhotoGenerationRequest):
     status_code=202,
 )
 async def generate_video(character_id: str, payload: VideoGenerationRequest):
-    doc = await db.characters.find_one({"id": character_id}, {"_id": 0})
+    doc = await db.characters.find_one({"id": character_id}, {"_id": 0, "id": 1})
     if not doc:
         raise HTTPException(status_code=404, detail="Personaggio non trovato")
-    if doc.get("video_generating"):
-        raise HTTPException(status_code=409, detail="Un video è già in generazione.")
     source = await db.photos.find_one(
         {"id": payload.photo_id, "character_id": character_id},
         {"_id": 0, "id": 1},
     )
     if not source:
         raise HTTPException(status_code=404, detail="Foto selezionata non trovata")
-    await db.characters.update_one(
-        {"id": character_id},
+    # atomic claim: two concurrent requests cannot both start (and pay for) a video
+    claimed = await db.characters.find_one_and_update(
+        {"id": character_id, "video_generating": {"$ne": True}},
         {"$set": {
             "video_generating": True,
+            "video_status": video_gen.STATUS_SUBMITTING,
             "video_error": None,
             "video_source_photo_id": payload.photo_id,
         }},
     )
-    asyncio.create_task(_run_video(character_id, payload.photo_id, payload.duration))
+    if not claimed:
+        raise HTTPException(status_code=409, detail="Un video è già in generazione.")
+    _spawn(_run_video(character_id, payload.photo_id, payload.duration))
     return {"ok": True}
 
 
@@ -354,7 +441,7 @@ async def get_cover(character_id: str):
     data, mime = await _get_image(f"cover-{character_id}")
     if data is None:
         raise HTTPException(status_code=404, detail="Cover non trovata")
-    return Response(content=data, media_type=mime)
+    return Response(content=data, media_type=mime, headers={"Cache-Control": "no-cache"})
 
 
 @api_router.get("/photos/{photo_id}")
@@ -362,15 +449,36 @@ async def get_photo(photo_id: str):
     data, mime = await _get_image(photo_id)
     if data is None:
         raise HTTPException(status_code=404, detail="Foto non trovata")
-    return Response(content=data, media_type=mime)
+    return Response(content=data, media_type=mime, headers={"Cache-Control": MEDIA_CACHE})
 
 
 @api_router.get("/videos/{video_id}")
-async def get_video(video_id: str):
-    data, mime = await _get_image(video_id)
-    if data is None:
+async def get_video(video_id: str, request: Request):
+    """Stream a video from GridFS with HTTP Range support (needed by Safari/iOS for seeking)."""
+    doc = await db.images.find_one({"id": video_id, "kind": "video"})
+    if not doc or doc.get("gridfs_id") is None:
         raise HTTPException(status_code=404, detail="Video non trovato")
-    return Response(content=data, media_type=mime)
+    try:
+        grid_out = await media_bucket.open_download_stream(doc["gridfs_id"])
+    except Exception:
+        raise HTTPException(status_code=404, detail="Video non trovato")
+    size = grid_out.length
+    headers = {"Accept-Ranges": "bytes", "Cache-Control": MEDIA_CACHE}
+    byte_range = _parse_range(request.headers.get("range"), size) if size else None
+    if byte_range:
+        start, end = byte_range
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        status = 206
+    else:
+        start, end, status = 0, size - 1, 200
+    length = end - start + 1 if size else 0
+    headers["Content-Length"] = str(length)
+    return StreamingResponse(
+        _stream_gridfs(grid_out, start, length),
+        status_code=status,
+        media_type=doc.get("mime", "video/mp4"),
+        headers=headers,
+    )
 
 
 @api_router.get("/source-code")
@@ -387,13 +495,30 @@ async def download_source_code():
 
 app.include_router(api_router)
 
+cors_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=["*"],
+    allow_credentials="*" not in cors_origins,
+    allow_origins=cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Range", "Accept-Ranges", "Content-Length"],
 )
+
+
+@app.on_event("startup")
+async def startup():
+    await db.images.create_index("id", unique=True)
+    await db.photos.create_index([("character_id", 1), ("created_at", -1)])
+    await db.videos.create_index([("character_id", 1), ("created_at", -1)])
+    # Background jobs do not survive a restart: release flags left by a previous process
+    await db.characters.update_many(
+        {"batch_generating": True}, {"$set": {"batch_generating": False}}
+    )
+    await db.characters.update_many(
+        {"video_generating": True},
+        {"$set": {"video_generating": False, "video_status": None, "video_error": INTERRUPTED_MSG}},
+    )
 
 
 @app.on_event("shutdown")

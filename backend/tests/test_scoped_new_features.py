@@ -15,13 +15,15 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from server import PhotoGenerationRequest, VideoGenerationRequest
 
 
-BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 API_BASE = f"{BASE_URL}/api"
 TARGET_CHARACTER_ID = "b6a10639-deff-4278-b526-a533d4667163"
 
 
 @pytest.fixture(scope="session")
 def api_client():
+    if not BASE_URL:
+        pytest.skip("REACT_APP_BACKEND_URL non impostata: test contro il server avviato saltati")
     session = requests.Session()
     session.headers.update({"Content-Type": "application/json"})
     return session

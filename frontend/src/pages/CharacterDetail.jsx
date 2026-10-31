@@ -6,6 +6,13 @@ import { coverUrl, generatePhotos, generateVideo, getCharacter, mediaUrl } from 
 import { GalleryModal } from '../components/studio/GalleryModal';
 import { GenerationControls } from '../components/studio/GenerationControls';
 
+const VIDEO_STATUS_LABELS = {
+  submitting: 'Invio della foto al servizio video...',
+  queued: 'In coda presso il servizio video...',
+  processing: 'Animazione in corso, di solito 1-3 minuti...',
+  downloading: 'Quasi pronto, salvataggio del video...',
+};
+
 const IdentityRow = ({ label, value }) => (
   <div className="flex justify-between py-3 border-b border-[var(--border)] last:border-0">
     <span className="text-[var(--muted)] text-sm">{label}</span>
@@ -47,6 +54,15 @@ export default function CharacterDetail() {
   useEffect(() => {
     if (character?.video_error) toast.error(character.video_error);
   }, [character?.video_error]);
+
+  const wasGenerating = useRef(false);
+  useEffect(() => {
+    if (!character) return;
+    if (wasGenerating.current && !character.batch_generating && character.batch_failed > 0) {
+      toast.error(`${character.batch_failed} foto non generate su ${character.batch_total}. Riprova.`);
+    }
+    wasGenerating.current = character.batch_generating;
+  }, [character]);
 
   const startPhotos = async (count) => {
     if (theme.trim().length < 3) {
@@ -131,7 +147,7 @@ export default function CharacterDetail() {
       {character.video_generating && (
         <div className="card-surface border-[var(--pink)] rounded-2xl p-4 mb-6 flex items-center gap-3 fade-in" data-testid="video-generation-progress">
           <Loader2 className="spin text-[var(--pink)]" size={22} aria-hidden="true" />
-          <div><p className="font-semibold">Short video in creazione</p><p className="text-sm text-[var(--muted)]">Verrà aggiunto automaticamente alla galleria.</p></div>
+          <div><p className="font-semibold">Short video in creazione</p><p className="text-sm text-[var(--muted)]" data-testid="video-generation-status">{VIDEO_STATUS_LABELS[character.video_status] || 'Verrà aggiunto automaticamente alla galleria.'}</p></div>
         </div>
       )}
 
