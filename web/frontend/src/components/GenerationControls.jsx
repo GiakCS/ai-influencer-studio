@@ -1,5 +1,10 @@
 import React from 'react';
-import { ImagePlus, Loader2, Sparkles, Video } from 'lucide-react';
+import { Flame, ImagePlus, Loader2, Smile, Sparkles, Video } from 'lucide-react';
+
+const STYLES = [
+  { value: 'standard', label: 'Standard', Icon: Smile },
+  { value: 'sexy', label: 'Sexy', Icon: Flame },
+];
 
 export const GenerationControls = ({
   generating,
@@ -8,6 +13,8 @@ export const GenerationControls = ({
   total,
   theme,
   onThemeChange,
+  style,
+  onStyleChange,
   onGeneratePhotos,
   onOpenVideoPicker,
 }) => (
@@ -16,7 +23,26 @@ export const GenerationControls = ({
       <ImagePlus size={18} className="text-[var(--pink)]" aria-hidden="true" />
       <h2 className="text-lg font-bold">Genera nuove foto</h2>
     </div>
-    <p className="text-sm text-[var(--muted)] mb-4">Scrivi il tema, poi scegli quante foto creare.</p>
+    <p className="text-sm text-[var(--muted)] mb-4">Scegli lo stile, scrivi il tema, poi scegli quante foto creare.</p>
+    <div className="grid grid-cols-2 gap-2 mb-2" role="group" aria-label="Stile di foto e video" data-testid="style-control">
+      {STYLES.map(({ value, label, Icon }) => (
+        <button
+          key={value}
+          onClick={() => onStyleChange(value)}
+          disabled={generating}
+          className={`rounded-xl py-3 font-bold border flex items-center justify-center gap-2 transition-colors disabled:opacity-50 ${style === value ? 'gradient-brand border-transparent text-white' : 'bg-[var(--card-2)] border-[var(--border)] text-[var(--muted)]'}`}
+          data-testid={`style-${value}-button`}
+          aria-pressed={style === value}
+        >
+          <Icon size={17} aria-hidden="true" /> {label}
+        </button>
+      ))}
+    </div>
+    <p className="text-xs text-[var(--muted)] mb-4" data-testid="style-hint">
+      {style === 'sexy'
+        ? 'Sguardo e pose seducenti, outfit aderenti. Mai nudo né contenuti espliciti. Vale anche per i video.'
+        : 'Foto spontanee da smartphone, stile Instagram. Vale anche per i video.'}
+    </p>
     <textarea
       value={theme}
       onChange={(event) => onThemeChange(event.target.value)}

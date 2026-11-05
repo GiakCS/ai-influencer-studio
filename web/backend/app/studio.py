@@ -53,9 +53,13 @@ class CharacterCreate(BaseModel):
     aesthetic: str = _text("boho chic")
 
 
+Style = Literal["standard", "sexy"]
+
+
 class PhotoGenerationRequest(BaseModel):
     count: Literal[1, 3, 5]
     theme: str = Field(min_length=3, max_length=600)
+    style: Style = "standard"
 
     @field_validator("theme")
     @classmethod
@@ -69,6 +73,7 @@ class PhotoGenerationRequest(BaseModel):
 class VideoGenerationRequest(BaseModel):
     photo_id: str = Field(min_length=1, max_length=100)
     duration: Literal[3, 5]
+    style: Style = "standard"
 
 
 IDENTITY_FIELDS = ("ethnicity", "body", "height", "hair", "eyes", "skin", "personality", "niche", "aesthetic")
@@ -124,7 +129,7 @@ async def _store_video(video_id: str, data: bytes, owner_id: str, character_id: 
 
 
 # ---------------- Background jobs ----------------
-async def run_batch(owner_id: str, character_id: str, count: int, theme: str, period: str):
+async def run_batch(owner_id: str, character_id: str, count: int, theme: str, period: str, style: str = "standard"):
     """Generate `count` photos. Failed photos are refunded to the monthly allowance."""
     produced = 0
     try:
@@ -132,11 +137,14 @@ async def run_batch(owner_id: str, character_id: str, count: int, theme: str, pe
         cover = await database.db.images.find_one({"id": f"cover-{character_id}"})
         if not char or not cover:
             return
-        scenes = image_gen.theme_scenes(theme, count) if theme else image_gen.batch_scenes(count)
+        if theme:
+            scenes = image_gen.theme_scenes(theme, count, style=style)
+        else:
+            scenes = image_gen.batch_scenes(count, style=style)
         batch_id = str(uuid.uuid4())
         for scene in scenes:
             try:
-                data = await image_gen.generate_scene(char, bytes(cover["data"]), scene)
+                data = await image_gen.generate_scene(char, bytes(cover["data"]), scene, style)
             except Exception as exc:
                 logger.error("Errore generazione scena: %s", exc)
                 await database.db.characters.update_one(
@@ -149,7 +157,7 @@ async def run_batch(owner_id: str, character_id: str, count: int, theme: str, pe
             await _store_image(photo_id, data, owner_id, character_id, "photo", scene)
             await database.db.photos.insert_one({
                 "id": photo_id, "owner_id": owner_id, "character_id": character_id, "scene": scene,
-                "batch_id": batch_id, "created_at": datetime.now(timezone.utc),
+                "style": style, "batch_id": batch_id, "created_at": datetime.now(timezone.utc),
             })
             produced += 1
             await database.db.characters.update_one(
@@ -175,7 +183,7 @@ async def _fail_video(character_id: str, message: str):
     )
 
 
-async def run_video(owner_id: str, character_id: str, photo_id: str, duration: int, period: str):
+async def run_video(owner_id: str, character_id: str, photo_id: str, duration: int, period: str, style: str = "standard"):
     loop = asyncio.get_running_loop()
 
     def on_status(status: str):
@@ -189,7 +197,7 @@ async def run_video(owner_id: str, character_id: str, photo_id: str, duration: i
         if not source:
             raise video_gen.VideoGenerationError("Foto sorgente non trovata")
         video_bytes, mime = await asyncio.to_thread(
-            video_gen.generate_video, bytes(source["data"]), duration, on_status
+            video_gen.generate_video, bytes(source["data"]), duration, on_status, style
         )
         if not await database.db.characters.find_one({"id": character_id}, {"_id": 1}):
             logger.info("Personaggio eliminato durante la generazione: video scartato")
@@ -198,7 +206,8 @@ async def run_video(owner_id: str, character_id: str, photo_id: str, duration: i
         await _store_video(video_id, video_bytes, owner_id, character_id, mime)
         await database.db.videos.insert_one({
             "id": video_id, "owner_id": owner_id, "character_id": character_id,
-            "source_photo_id": photo_id, "duration": duration, "created_at": datetime.now(timezone.utc),
+            "source_photo_id": photo_id, "duration": duration, "style": style,
+            "created_at": datetime.now(timezone.utc),
         })
         await database.db.characters.update_one(
             {"id": character_id},
@@ -318,7 +327,7 @@ async def generate_photos(character_id: str, payload: PhotoGenerationRequest, us
     if not claimed:
         await refund(user["id"], "photo", payload.count, period)
         raise HTTPException(status_code=409, detail="Un batch è già in generazione.")
-    spawn(run_batch(user["id"], character_id, payload.count, payload.theme, period))
+    spawn(run_batch(user["id"], character_id, payload.count, payload.theme, period, payload.style))
     return {"ok": True}
 
 
@@ -340,7 +349,7 @@ async def generate_video(character_id: str, payload: VideoGenerationRequest, use
     if not claimed:
         await refund(user["id"], "video", 1, period)
         raise HTTPException(status_code=409, detail="Un video è già in generazione.")
-    spawn(run_video(user["id"], character_id, payload.photo_id, payload.duration, period))
+    spawn(run_video(user["id"], character_id, payload.photo_id, payload.duration, period, payload.style))
     return {"ok": True}
 
 

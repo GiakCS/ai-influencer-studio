@@ -92,16 +92,22 @@ async def test_video_job_success_failure_and_refund(client, db, fake_images, mon
     await _wait_batches()
     photo_id = (await client.get(f"/api/characters/{char['id']}")).json()["photos"][0]["id"]
 
-    def fake_video(image, duration, on_status):
+    styles = []
+
+    def fake_video(image, duration, on_status, style="standard"):
+        styles.append(style)
         on_status("processing")
         return b"0123456789" * 100, "video/mp4"
 
     monkeypatch.setattr(video_gen, "generate_video", fake_video)
-    started = await client.post(f"/api/characters/{char['id']}/generate-video", json={"photo_id": photo_id, "duration": 5})
+    started = await client.post(
+        f"/api/characters/{char['id']}/generate-video", json={"photo_id": photo_id, "duration": 5, "style": "sexy"}
+    )
     assert started.status_code == 202
     await _wait_batches()
     detail = (await client.get(f"/api/characters/{char['id']}")).json()
     assert detail["video_count"] == 1 and detail["video_generating"] is False
+    assert styles == ["sexy"]
     video_id = detail["videos"][0]["id"]
 
     part = await client.get(f"/api/videos/{video_id}", headers={"Range": "bytes=0-9"})

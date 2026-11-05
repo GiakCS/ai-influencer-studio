@@ -23,9 +23,14 @@ $venv = Join-Path $backend ".venv"
 $python = Join-Path $venv "Scripts\python.exe"
 if (-not (Test-Path $python)) {
     Write-Host "Creo l'ambiente Python..."
-    py -3 -m venv $venv
+    # 3.12: le librerie (Pillow) non hanno ancora versioni pronte per Python 3.15
+    py -3.12 -m venv $venv
 }
 & $python -m pip install --quiet --disable-pip-version-check -r (Join-Path $backend "requirements.txt")
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Installazione delle librerie fallita (vedi errore sopra)." -ForegroundColor Red
+    exit 1
+}
 
 # 3. Sito (compilato una volta; ricompila se cambiano i file in src)
 $dist = Join-Path $frontend "dist\index.html"

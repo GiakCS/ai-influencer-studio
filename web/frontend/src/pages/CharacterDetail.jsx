@@ -30,6 +30,7 @@ export default function CharacterDetail() {
   const [galleryMode, setGalleryMode] = useState(null);
   const [lightbox, setLightbox] = useState(null);
   const [theme, setTheme] = useState('');
+  const [style, setStyle] = useState('standard');
 
   const load = useCallback(async () => {
     try {
@@ -74,7 +75,7 @@ export default function CharacterDetail() {
       return;
     }
     try {
-      await generatePhotos(id, count, theme.trim());
+      await generatePhotos(id, count, theme.trim(), style);
       setCharacter((current) => ({ ...current, batch_generating: true, batch_done: 0, batch_total: count, batch_theme: theme.trim() }));
       toast.success(`Generazione di ${count} ${count === 1 ? 'foto avviata' : 'foto avviate'}`);
       refresh();
@@ -86,7 +87,7 @@ export default function CharacterDetail() {
   const startVideo = async (photoId, duration) => {
     setGalleryMode(null);
     try {
-      await generateVideo(id, photoId, duration);
+      await generateVideo(id, photoId, duration, style);
       setCharacter((current) => ({ ...current, video_generating: true, video_error: null, video_source_photo_id: photoId }));
       toast.success(`Creazione dello short da ${duration} secondi avviata`);
       refresh();
@@ -149,6 +150,8 @@ export default function CharacterDetail() {
         total={character.batch_total || 1}
         theme={theme}
         onThemeChange={setTheme}
+        style={style}
+        onStyleChange={setStyle}
         onGeneratePhotos={startPhotos}
         onOpenVideoPicker={() => setGalleryMode('video')}
       />

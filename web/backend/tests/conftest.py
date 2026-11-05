@@ -70,8 +70,9 @@ def fake_images(monkeypatch):
     async def cover(character):
         return b"\xff\xd8cover"
 
-    async def scene(character, cover_jpeg, text):
+    async def scene(character, cover_jpeg, text, style="standard"):
         calls["scenes"] += 1
+        calls.setdefault("styles", []).append(style)
         if calls["fail_scenes"]:
             calls["fail_scenes"] -= 1
             raise RuntimeError("model down")

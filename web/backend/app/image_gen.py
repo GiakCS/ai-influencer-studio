@@ -105,6 +105,45 @@ IMPERFECTIONS = [
     "visible flyaway hairs",
 ]
 
+# "sexy" style: same smartphone realism, but alluring and flirtatious. Never nudity or explicit content.
+STYLES = ("standard", "sexy")
+
+SEXY_SHOT_TYPES = [
+    "mirror selfie, body slightly turned with one hip pushed out, phone at chest height so the face "
+    "stays visible, outfit visible from head to thighs",
+    "front-camera selfie lying on her side on a bed, phone held above, hair spread on the pillow, "
+    "warm bedside lamp light",
+    "photo taken by a friend from slightly below, she leans against a wall with one knee bent, "
+    "looking down into the lens over her shoulder",
+    "close-up selfie with the phone slightly above, chin lowered, eyes looking up into the lens",
+    "candid photo by the pool taken by a friend, she sits on the edge with legs in the water, "
+    "leaning back on her hands",
+    "self-timer photo sitting on the edge of a bed, legs crossed, leaning slightly forward toward the camera",
+    "night photo with the direct phone flash, she is at a party leaning toward the camera, "
+    "dark background, glossy highlights on the skin",
+    "golden-hour photo on a balcony taken by a friend, she looks back over her shoulder, warm backlight in her hair",
+]
+
+SEXY_EXPRESSIONS = [
+    "seductive half-smile, eyes locked on the lens",
+    "biting her lower lip slightly, intense gaze",
+    "flirtatious look over her shoulder",
+    "lips slightly parted, sultry eyes",
+    "teasing smile, one eyebrow slightly raised",
+    "confident inviting gaze, chin slightly lowered",
+]
+
+SEXY_RULES = (
+    "Mood: sensual, alluring and flirtatious, like a confident woman who wants to catch the viewer's "
+    "attention and invite him closer. Seduction comes from the gaze, the expression, the body language "
+    "and the pose: hand running through her hair, arched back, hip pushed out, leaning toward the camera. "
+    "Outfit (unless the theme says otherwise): form-fitting and revealing but covering, for example "
+    "a bodycon mini dress, a low-cut top, a bikini, a satin slip dress or opaque lace lingerie. "
+    "Glossy lips and slightly more makeup than everyday. "
+    "Strict limits: no nudity, no exposed nipples or genitals, no see-through fabric, no sexual acts, "
+    "nothing sexually explicit."
+)
+
 REALISM_RULES = (
     "The result must look like a real, unedited photo posted on Instagram, shot on a recent iPhone. "
     "Smartphone camera traits: wide-angle lens (about 24 mm, front camera about 23 mm), deep depth of "
@@ -114,13 +153,18 @@ REALISM_RULES = (
     "Avoid: studio lighting, professional retouching, DSLR bokeh, cinematic colour grading, fashion "
     "editorial poses, plastic or airbrushed skin, perfect symmetry, CGI or 3D-render look, "
     "illustration, oversaturated colours, text, watermarks, logos. "
-    "Safe-for-work, tasteful content only; the person is an adult."
 )
+STANDARD_RULES = "Safe-for-work, tasteful content only; the person is an adult."
+SEXY_LIMITS = "The person is an adult. No nudity, nothing sexually explicit."
 
 SYSTEM_MESSAGE = (
     "You generate photorealistic smartphone-style photos of an adult virtual influencer. "
-    "Keep the same person's identity across photos. Generate only safe-for-work content."
+    "Keep the same person's identity across photos. Never generate nudity or sexually explicit content."
 )
+
+
+def _style_rules(style: str) -> str:
+    return f"{SEXY_RULES} {SEXY_LIMITS}" if style == "sexy" else STANDARD_RULES
 
 
 def _identity_desc(c: dict) -> str:
@@ -140,11 +184,11 @@ def build_cover_prompt(c: dict) -> str:
         "She is at home near a window in soft daylight, phone at arm's length at eye level, "
         "looking straight into the lens with a relaxed natural smile. Face fully visible and "
         "unobstructed, head and shoulders in frame, simple everyday top. "
-        f"{REALISM_RULES}"
+        f"{REALISM_RULES}{STANDARD_RULES}"
     )
 
 
-def build_scene_prompt(c: dict, scene: str) -> str:
+def build_scene_prompt(c: dict, scene: str, style: str = "standard") -> str:
     return (
         "The attached image is ONLY a reference for the person's identity: face shape, facial "
         "features, eye colour, skin tone and hair. Generate a completely new photo of that same "
@@ -153,7 +197,7 @@ def build_scene_prompt(c: dict, scene: str) -> str:
         f"Keep her consistent: hair {c.get('hair')}, eyes {c.get('eyes')}, build {c.get('body')}, "
         f"style {c.get('aesthetic')}. "
         f"New photo: {scene}. "
-        f"{REALISM_RULES}"
+        f"{REALISM_RULES}{_style_rules(style)}"
     )
 
 
@@ -174,20 +218,27 @@ def _sample_cycle(rng: random.Random, pool: list, n: int) -> list:
     return picked[:n]
 
 
-def batch_scenes(n: int = 10, rng: random.Random | None = None) -> list:
+def _pools(style: str) -> tuple[list, list]:
+    if style == "sexy":
+        return SEXY_SHOT_TYPES, SEXY_EXPRESSIONS
+    return SHOT_TYPES, EXPRESSIONS
+
+
+def batch_scenes(n: int = 10, rng: random.Random | None = None, style: str = "standard") -> list:
     """Return n distinct scene descriptions mixing shot type, place, light and mood."""
     rng = rng or random.Random()
-    shots = _sample_cycle(rng, SHOT_TYPES, n)
+    shot_pool, expression_pool = _pools(style)
+    shots = _sample_cycle(rng, shot_pool, n)
     places = _sample_cycle(rng, SETTINGS, n)
     lights = _sample_cycle(rng, LIGHTING, n)
-    expressions = _sample_cycle(rng, EXPRESSIONS, n)
+    expressions = _sample_cycle(rng, expression_pool, n)
     return [
         _scene(shots[i], places[i], lights[i], expressions[i], rng.sample(IMPERFECTIONS, 2))
         for i in range(n)
     ]
 
 
-def theme_scenes(theme: str, n: int, rng: random.Random | None = None) -> list:
+def theme_scenes(theme: str, n: int, rng: random.Random | None = None, style: str = "standard") -> list:
     """Build distinct smartphone shots from a free-form Italian theme.
 
     The theme decides place, outfit and mood; each shot varies camera, framing,
@@ -195,9 +246,10 @@ def theme_scenes(theme: str, n: int, rng: random.Random | None = None) -> list:
     """
     rng = rng or random.Random()
     clean_theme = " ".join(theme.strip().split())
-    shots = _sample_cycle(rng, SHOT_TYPES, n)
+    shot_pool, expression_pool = _pools(style)
+    shots = _sample_cycle(rng, shot_pool, n)
     lights = _sample_cycle(rng, LIGHTING, n)
-    expressions = _sample_cycle(rng, EXPRESSIONS, n)
+    expressions = _sample_cycle(rng, expression_pool, n)
     place = (
         f"follow this theme written by the user in Italian, interpreting it faithfully and concretely "
         f"(place, outfit, activity): «{clean_theme}»"
@@ -283,6 +335,6 @@ async def generate_cover(character: dict) -> bytes:
     return await _generate(build_cover_prompt(character))
 
 
-async def generate_scene(character: dict, cover_jpeg: bytes, scene: str) -> bytes:
+async def generate_scene(character: dict, cover_jpeg: bytes, scene: str, style: str = "standard") -> bytes:
     """Scene photo (JPEG bytes) using the cover as identity reference."""
-    return await _generate(build_scene_prompt(character, scene), cover_jpeg)
+    return await _generate(build_scene_prompt(character, scene, style), cover_jpeg)

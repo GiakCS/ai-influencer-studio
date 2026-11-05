@@ -34,6 +34,16 @@ VIDEO_PROMPT = (
     "fabric moving slightly. Light handheld phone movement, no cinematic camera moves, no "
     "zoom, no cuts. Realistic, safe-for-work."
 )
+SEXY_VIDEO_PROMPT = (
+    "Turn this exact photo into a short vertical video that looks filmed on a smartphone, "
+    "like an Instagram story. Preserve the same person, face, body, outfit and setting. "
+    "Sensual, flirtatious motion: she looks into the lens with a seductive gaze, slowly runs a "
+    "hand through her hair, bites her lip or gives a teasing smile, sways her hips or shifts her "
+    "pose slowly and confidently, leaning slightly toward the camera. Light handheld phone movement, "
+    "no cinematic camera moves, no zoom, no cuts. The outfit stays on and in place: no nudity, "
+    "nothing sexually explicit."
+)
+VIDEO_PROMPTS = {"standard": VIDEO_PROMPT, "sexy": SEXY_VIDEO_PROMPT}
 NEGATIVE_PROMPT = (
     "blur, distortion, morphing, face changes, identity changes, extra limbs, warped hands, "
     "flicker, low quality, cartoon, text, watermark"
@@ -222,9 +232,12 @@ def generate_video(
     image: bytes,
     duration: int,
     on_status: Callable[[str], None] | None = None,
+    style: str = "standard",
 ) -> tuple[bytes, str]:
     if duration not in (3, 5):
         raise VideoGenerationError("La durata deve essere di 3 o 5 secondi")
+    if style not in VIDEO_PROMPTS:
+        raise VideoGenerationError("Stile video non valido")
     key = _config()
     image_b64, mime = prepare_source_image(image)
 
@@ -242,7 +255,7 @@ def generate_video(
         "shot_type": "customize",
         "cfg_scale": 0.5,
         "negative_prompt": NEGATIVE_PROMPT,
-        "prompt": VIDEO_PROMPT,
+        "prompt": VIDEO_PROMPTS[style],
     }
     deadline = time.monotonic() + GENERATION_TIMEOUT_S
     with requests.Session() as session:

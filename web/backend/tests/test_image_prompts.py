@@ -38,6 +38,16 @@ def test_prompts_ask_for_smartphone_look_and_adult_subject():
     assert "Do NOT copy the pose" in scene
 
 
+def test_sexy_style_uses_alluring_shots_but_forbids_nudity():
+    scenes = image_gen.theme_scenes("Serata in discoteca", 3, random.Random(4), style="sexy")
+    assert all(any(s.startswith(shot) for shot in image_gen.SEXY_SHOT_TYPES) for s in scenes)
+    prompt = image_gen.build_scene_prompt(CHARACTER, scenes[0], "sexy")
+    assert "flirtatious" in prompt and "no nudity" in prompt and "adult" in prompt
+    assert "Safe-for-work" not in prompt
+    standard = image_gen.build_scene_prompt(CHARACTER, scenes[0])
+    assert "Safe-for-work" in standard and "flirtatious" not in standard
+
+
 def test_to_jpeg_converts_png():
     from PIL import Image
 

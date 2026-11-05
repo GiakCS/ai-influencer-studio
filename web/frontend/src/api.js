@@ -39,8 +39,8 @@ export const listCharacters = () => client.get('/characters').then(data);
 export const createCharacter = (payload) => client.post('/characters', payload).then(data);
 export const getCharacter = (id) => client.get(`/characters/${id}`).then(data);
 export const deleteCharacter = (id) => client.delete(`/characters/${id}`).then(data);
-export const generatePhotos = (id, count, theme) => client.post(`/characters/${id}/generate-photos`, { count, theme }).then(data);
-export const generateVideo = (id, photoId, duration) => client.post(`/characters/${id}/generate-video`, { photo_id: photoId, duration }).then(data);
+export const generatePhotos = (id, count, theme, style) => client.post(`/characters/${id}/generate-photos`, { count, theme, style }).then(data);
+export const generateVideo = (id, photoId, duration, style) => client.post(`/characters/${id}/generate-video`, { photo_id: photoId, duration, style }).then(data);
 
 export const coverUrl = (id, version = '') => `/api/characters/${id}/cover${version ? `?v=${version}` : ''}`;
 export const photoUrl = (id) => `/api/photos/${id}`;
