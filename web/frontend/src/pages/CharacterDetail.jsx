@@ -39,7 +39,7 @@ export default function CharacterDetail() {
       return data;
     } catch {
       toast.error('Personaggio non trovato');
-      navigate('/');
+      navigate('/studio');
       return null;
     }
   }, [id, navigate]);
@@ -104,7 +104,7 @@ export default function CharacterDetail() {
   return (
     <div className="app-shell pb-10">
       <header className="flex items-center gap-3 mb-5">
-        <button onClick={() => navigate('/')} className="card-surface w-11 h-11 rounded-xl flex items-center justify-center hover:bg-[var(--card-2)]" data-testid="back-to-roster-button" aria-label="Torna al roster">
+        <button onClick={() => navigate('/studio')} className="card-surface w-11 h-11 rounded-xl flex items-center justify-center hover:bg-[var(--card-2)]" data-testid="back-to-roster-button" aria-label="Torna al roster">
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
         <div>

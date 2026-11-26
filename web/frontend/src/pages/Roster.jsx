@@ -49,7 +49,7 @@ export default function Roster() {
           <p className="text-sm text-[var(--muted)] mt-1" data-testid="roster-count">{chars.length} / {max} modelle</p>
         </div>
         {!full && (
-          <button onClick={() => navigate('/crea')} className="btn-primary" data-testid="create-character-button">
+          <button onClick={() => navigate('/studio/crea')} className="btn-primary" data-testid="create-character-button">
             <Plus size={18} aria-hidden="true" /> Nuova modella
           </button>
         )}
@@ -58,7 +58,7 @@ export default function Roster() {
       {loading ? (
         <div className="flex justify-center py-20"><Loader2 className="spin text-[var(--pink)]" size={30} /></div>
       ) : chars.length === 0 ? (
-        <button onClick={() => navigate('/crea')} className="w-full rounded-3xl border-2 border-dashed border-[var(--border)] py-20 flex flex-col items-center justify-center gap-3 text-[var(--muted)] hover:border-[var(--pink)] hover:text-[var(--pink)] transition-colors" data-testid="empty-roster-button">
+        <button onClick={() => navigate('/studio/crea')} className="w-full rounded-3xl border-2 border-dashed border-[var(--border)] py-20 flex flex-col items-center justify-center gap-3 text-[var(--muted)] hover:border-[var(--pink)] hover:text-[var(--pink)] transition-colors" data-testid="empty-roster-button">
           <span className="gradient-brand w-14 h-14 rounded-2xl flex items-center justify-center"><Plus className="text-white" size={26} aria-hidden="true" /></span>
           <span className="font-semibold text-lg">Crea la tua prima modella</span>
           <span className="text-sm">Ricevi subito una copertina e 10 foto stile smartphone.</span>
@@ -66,7 +66,7 @@ export default function Roster() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {chars.map((c) => (
-            <div key={c.id} role="button" tabIndex={0} onClick={() => navigate(`/modella/${c.id}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/modella/${c.id}`)}
+            <div key={c.id} role="button" tabIndex={0} onClick={() => navigate(`/studio/modella/${c.id}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/studio/modella/${c.id}`)}
               className="relative rounded-3xl overflow-hidden cursor-pointer group card-surface fade-in" data-testid={`character-card-${c.id}`}>
               <div className="aspect-[4/5] w-full overflow-hidden bg-[var(--card-2)]">
                 <img src={coverUrl(c.id)} alt={c.name} className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500" />

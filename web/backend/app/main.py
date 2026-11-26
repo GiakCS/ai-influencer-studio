@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth_routes, billing, studio
+from . import auth_routes, billing, blog, studio
 from . import db as database
 from .config import settings
 
@@ -27,6 +27,10 @@ ORIGIN_CHECK_EXEMPT = {"/api/billing/webhook"}
 async def lifespan(app: FastAPI):
     await database.create_indexes(database.db)
     await studio.release_interrupted_jobs(database.db)
+    await blog.release_interrupted_generation()
+    scheduler = studio.spawn(blog.daily_scheduler()) if settings.blog_scheduler_enabled else None
+    if settings.blog_scheduler_enabled and not settings.blog_character_id:
+        logger.warning("BLOG_SCHEDULER_ENABLED senza BLOG_CHARACTER_ID: imposta il personaggio in admin")
     missing = [
         name for name, value in (
             ("GEMINI_API_KEY", settings.gemini_api_key),
@@ -37,6 +41,8 @@ async def lifespan(app: FastAPI):
     if missing:
         logger.warning("Configurazione incompleta, mancano: %s", ", ".join(missing))
     yield
+    if scheduler:
+        scheduler.cancel()
     database.client.close()
 
 
@@ -79,6 +85,7 @@ app.add_middleware(
 app.include_router(auth_routes.router)
 app.include_router(billing.router)
 app.include_router(studio.router)
+app.include_router(blog.router)
 
 
 @app.get("/api/health")

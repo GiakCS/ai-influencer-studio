@@ -16,7 +16,7 @@ export default function Subscribe() {
       <div className="app-shell max-w-[560px] text-center fade-in">
         <h1 className="text-3xl font-extrabold mb-3">Il tuo abbonamento è attivo</h1>
         <p className="text-[var(--muted)] mb-6">Puoi usare tutte le funzioni dello studio.</p>
-        <Link to="/" className="btn-primary">Vai allo studio</Link>
+        <Link to="/studio" className="btn-primary">Vai allo studio</Link>
       </div>
     );
   }

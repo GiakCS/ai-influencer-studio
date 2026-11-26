@@ -19,7 +19,10 @@ export default function Login() {
     setBusy(true);
     try {
       const result = await login(email.trim(), password);
-      navigate(result?.billing?.active ? (location.state?.from || '/') : '/abbonamento', { replace: true });
+      const from = location.state?.from;
+      // Il pannello del blog non richiede l'abbonamento allo Studio
+      const target = from?.startsWith('/admin') ? from : (result?.billing?.active ? (from || '/studio') : '/abbonamento');
+      navigate(target, { replace: true });
     } catch (error) {
       toast.error(errorMessage(error, 'Accesso non riuscito'));
       setBusy(false);

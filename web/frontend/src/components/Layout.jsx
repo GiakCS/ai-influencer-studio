@@ -26,12 +26,12 @@ export default function Layout() {
     <div className="min-h-screen flex flex-col">
       <header className="border-b border-[var(--border)] bg-[var(--bg-2)]/80 backdrop-blur sticky top-0 z-30">
         <div className="app-shell h-16 flex items-center gap-6">
-          <Link to="/" className="flex items-center gap-2 font-extrabold" style={{ fontFamily: 'Outfit, sans-serif' }}>
+          <Link to="/studio" className="flex items-center gap-2 font-extrabold" style={{ fontFamily: 'Outfit, sans-serif' }}>
             <span className="gradient-brand w-8 h-8 rounded-xl flex items-center justify-center"><Sparkles size={16} className="text-white" aria-hidden="true" /></span>
             <span className="hidden sm:inline">AI Influencer <span className="gradient-text">Studio</span></span>
           </Link>
           <nav className="flex items-center gap-5">
-            {billing?.active && <NavLink to="/" end className={linkClass}>Studio</NavLink>}
+            {billing?.active && <NavLink to="/studio" end className={linkClass}>Studio</NavLink>}
             <NavLink to="/account" className={linkClass}>Account</NavLink>
           </nav>
           <div className="ml-auto flex items-center gap-3">
