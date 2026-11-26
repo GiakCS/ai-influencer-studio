@@ -22,7 +22,7 @@ export default function SubscribeSuccess() {
         setBilling(billing);
         if (billing.active) {
           setState({ phase: 'done', message: '' });
-          timer = setTimeout(() => navigate('/', { replace: true }), 1500);
+          timer = setTimeout(() => navigate('/studio', { replace: true }), 1500);
           return;
         }
       } catch (error) {

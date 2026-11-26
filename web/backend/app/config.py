@@ -54,6 +54,20 @@ class Settings:
     max_profiles: int = _int("MAX_PROFILES", 10)
     initial_batch: int = _int("INITIAL_BATCH", 10)
 
+    # Blog pubblico di un personaggio (es. Camilla)
+    blog_admin_emails: list = field(
+        default_factory=lambda: [
+            e.strip().lower() for e in os.environ.get("BLOG_ADMIN_EMAILS", "").split(",") if e.strip()
+        ]
+    )
+    blog_character_id: str = os.environ.get("BLOG_CHARACTER_ID", "")
+    blog_daily_count: int = _int("BLOG_DAILY_COUNT", 10)
+    blog_daily_hour: int = _int("BLOG_DAILY_HOUR", 7)
+    blog_timezone: str = os.environ.get("BLOG_TIMEZONE", "Europe/Rome")
+    blog_scheduler_enabled: bool = _bool("BLOG_SCHEDULER_ENABLED")
+    gemini_text_model: str = os.environ.get("GEMINI_TEXT_MODEL", "gemini-2.5-flash")
+    registration_disabled: bool = _bool("REGISTRATION_DISABLED")
+
     frontend_dist: Path = Path(os.environ.get("FRONTEND_DIST", BACKEND_DIR.parent / "frontend" / "dist"))
 
     def __post_init__(self):

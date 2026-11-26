@@ -23,7 +23,7 @@ export default function Register() {
     setBusy(true);
     try {
       const result = await register(email.trim(), password, accept);
-      navigate(result?.billing?.active ? '/' : '/abbonamento', { replace: true });
+      navigate(result?.billing?.active ? '/studio' : '/abbonamento', { replace: true });
     } catch (error) {
       toast.error(errorMessage(error, 'Registrazione non riuscita'));
       setBusy(false);

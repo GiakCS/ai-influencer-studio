@@ -8,6 +8,7 @@ from pymongo.errors import DuplicateKeyError
 
 from . import db as database
 from .billing import billing_summary
+from .config import settings
 from .security import (
     clear_session,
     client_ip,
@@ -47,6 +48,8 @@ def public_user(user: dict) -> dict:
 @router.post("/register", status_code=201)
 async def register(payload: RegisterRequest, request: Request, response: Response):
     register_limiter.check(client_ip(request))
+    if settings.registration_disabled:
+        raise HTTPException(status_code=403, detail="Le registrazioni sono chiuse")
     if not payload.accept_terms:
         raise HTTPException(status_code=400, detail="Devi confermare di essere maggiorenne e accettare i termini")
     now = datetime.now(timezone.utc)

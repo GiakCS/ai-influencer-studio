@@ -11,6 +11,40 @@ web/
   start.ps1   avvio su Windows con un comando
 ```
 
+## Blog di Camilla
+
+Il sito pubblico è il blog (ricostruito fuori da Emergent), lo Studio è in `/studio`.
+
+| Indirizzo | Cosa |
+|---|---|
+| `/` | diario con le foto pubblicate |
+| `/post/:id` | singolo post |
+| `/about` | ritratto (cover del personaggio), bio e link |
+| `/admin` | bozze da approvare, pubblicati, "Genera 10 ora", carica foto |
+| `/admin/impostazioni` | nome, frase, bio, città, link, ID personaggio |
+| `/studio` | lo Studio (richiede abbonamento) |
+
+L'admin non usa più un PIN nel browser: si accede con email e password e il server controlla che
+l'email sia in `BLOG_ADMIN_EMAILS`. Primo avvio: registrati con la tua email, aggiungila a
+`BLOG_ADMIN_EMAILS`, poi metti `REGISTRATION_DISABLED=true`.
+
+Generazione: ogni giorno alle `BLOG_DAILY_HOUR` (fuso `BLOG_TIMEZONE`) vengono create
+`BLOG_DAILY_COUNT` bozze se `BLOG_SCHEDULER_ENABLED=true`. Ogni bozza = scena di vita a Roma
+(`app/blog_gen.py`) + foto Gemini con la cover del personaggio come riferimento + didascalia Gemini.
+
+## Deploy su Railway
+
+1. **Database**: in Railway *New → Database → MongoDB* (oppure MongoDB Atlas M0) e copia la connection string.
+2. **Servizio**: *New → GitHub Repo* → questo repository, *Root Directory* = `web`. Railway trova
+   `railway.json` e costruisce il `Dockerfile` (fase Node per il sito, fase Python per l'API).
+3. **Variabili** (Settings → Variables): `MONGO_URL`, `APP_URL=https://<dominio>.up.railway.app`,
+   `JWT_SECRET` (stringa casuale lunga), `GEMINI_API_KEY`, `BLOG_ADMIN_EMAILS`,
+   `BLOG_SCHEDULER_ENABLED=true`, `BILLING_DISABLED=true` se lo Studio non deve vendere abbonamenti.
+4. **Dominio**: Settings → Networking → *Generate Domain* (o il tuo dominio con CNAME).
+5. Ogni push sul branch collegato rifà build e deploy; il controllo di salute è `GET /api/health`.
+
+Tieni **una sola istanza** (`numReplicas: 1`): lo scheduler e il rate limit vivono nel processo.
+
 ## Cosa serve (una volta sola)
 
 | Cosa | Dove | Note |

@@ -46,3 +46,30 @@ export const coverUrl = (id, version = '') => `/api/characters/${id}/cover${vers
 export const photoUrl = (id) => `/api/photos/${id}`;
 export const videoUrl = (id) => `/api/videos/${id}`;
 export const mediaUrl = (item) => (item.kind === 'video' ? videoUrl(item.id) : photoUrl(item.id));
+
+// ---------------- Blog ----------------
+export const getBlogProfile = () => client.get('/blog/profile').then(data);
+export const getBlogPosts = (limit = 60) => client.get('/blog/posts', { params: { limit } }).then(data);
+export const getBlogPost = (id) => client.get(`/blog/posts/${id}`).then(data);
+export const blogMediaUrl = (imageId) => `/api/blog/media/${imageId}`;
+export const blogPortraitUrl = '/api/blog/portrait';
+
+export const blogAdminMe = () => client.get('/blog/admin/me').then(data);
+export const blogAdminMediaUrl = (imageId) => `/api/blog/admin/media/${imageId}`;
+export const getBlogDrafts = () => client.get('/blog/admin/drafts').then(data);
+export const getBlogAllPosts = () => client.get('/blog/admin/posts').then(data);
+export const getBlogStatus = () => client.get('/blog/admin/status').then(data);
+export const triggerBlogGenerate = (count = 10) => client.post('/blog/admin/generate', { count }).then(data);
+export const publishBlogPost = (id) => client.post(`/blog/admin/posts/${id}/publish`).then(data);
+export const unpublishBlogPost = (id) => client.post(`/blog/admin/posts/${id}/unpublish`).then(data);
+export const updateBlogPost = (id, caption) => client.patch(`/blog/admin/posts/${id}`, { caption }).then(data);
+export const deleteBlogPost = (id) => client.delete(`/blog/admin/posts/${id}`).then(data);
+export const uploadBlogPost = (file, caption, publish) => {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('caption', caption);
+  form.append('publish', publish ? 'true' : 'false');
+  return client.post('/blog/admin/upload', form).then(data);
+};
+export const getBlogSettings = () => client.get('/blog/admin/settings').then(data);
+export const updateBlogSettings = (payload) => client.put('/blog/admin/settings', payload).then(data);

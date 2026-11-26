@@ -12,6 +12,12 @@ import Account from './pages/Account';
 import Roster from './pages/Roster';
 import CreateCharacter from './pages/CreateCharacter';
 import CharacterDetail from './pages/CharacterDetail';
+import BlogHome from './pages/blog/BlogHome';
+import BlogPost from './pages/blog/BlogPost';
+import BlogAbout from './pages/blog/BlogAbout';
+import AdminDashboard from './pages/blog/AdminDashboard';
+import AdminSettings from './pages/blog/AdminSettings';
+import BlogNotFound from './pages/blog/BlogNotFound';
 
 const FullPageSpinner = () => (
   <div className="min-h-screen flex items-center justify-center"><Loader2 className="spin text-[var(--pink)]" size={32} /></div>
@@ -35,8 +41,9 @@ const RequireSubscription = () => {
 
 const GuestOnly = () => {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <FullPageSpinner />;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={location.state?.from || '/studio'} replace />;
   return <Outlet />;
 };
 
@@ -45,23 +52,30 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          {/* Blog pubblico */}
+          <Route path="/" element={<BlogHome />} />
+          <Route path="/post/:id" element={<BlogPost />} />
+          <Route path="/about" element={<BlogAbout />} />
           <Route element={<GuestOnly />}>
             <Route path="/accedi" element={<Login />} />
             <Route path="/registrati" element={<Register />} />
           </Route>
           <Route element={<RequireUser />}>
+            {/* Pannello admin del blog: il backend verifica BLOG_ADMIN_EMAILS */}
+            <Route path="/admin" element={<AdminDashboard />} />
+            <Route path="/admin/impostazioni" element={<AdminSettings />} />
             <Route element={<Layout />}>
               <Route path="/abbonamento" element={<Subscribe />} />
               <Route path="/abbonamento/ok" element={<SubscribeSuccess />} />
               <Route path="/account" element={<Account />} />
               <Route element={<RequireSubscription />}>
-                <Route path="/" element={<Roster />} />
-                <Route path="/crea" element={<CreateCharacter />} />
-                <Route path="/modella/:id" element={<CharacterDetail />} />
+                <Route path="/studio" element={<Roster />} />
+                <Route path="/studio/crea" element={<CreateCharacter />} />
+                <Route path="/studio/modella/:id" element={<CharacterDetail />} />
               </Route>
             </Route>
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<BlogNotFound />} />
         </Routes>
       </BrowserRouter>
       <Toaster position="top-center" theme="dark" richColors />

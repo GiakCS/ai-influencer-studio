@@ -41,7 +41,7 @@ const CreateCharacter = () => {
       const c = await createCharacter({ ...form, age: Number(form.age) });
       toast.success('Modella creata! Generazione delle prime foto avviata.');
       refresh();
-      navigate(`/modella/${c.id}`);
+      navigate(`/studio/modella/${c.id}`);
     } catch (e) {
       toast.error(errorMessage(e, 'Errore durante la creazione'));
       setSubmitting(false);
@@ -51,7 +51,7 @@ const CreateCharacter = () => {
   return (
     <div className="app-shell max-w-[860px] pb-28">
       <div className="flex items-center gap-3 mb-6">
-        <button onClick={() => navigate('/')} className="card-surface w-11 h-11 rounded-2xl flex items-center justify-center hover:bg-[var(--card-2)]" data-testid="create-back-button" aria-label="Torna al roster">
+        <button onClick={() => navigate('/studio')} className="card-surface w-11 h-11 rounded-2xl flex items-center justify-center hover:bg-[var(--card-2)]" data-testid="create-back-button" aria-label="Torna al roster">
           <ChevronLeft size={20} />
         </button>
         <div>
