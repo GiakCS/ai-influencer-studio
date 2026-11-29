@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -365,6 +365,40 @@ async def _owned_image(image_id: str, user: dict, kinds: tuple) -> dict:
 async def get_cover(character_id: str, user: dict = Depends(current_user)):
     doc = await _owned_image(f"cover-{character_id}", user, ("cover",))
     return Response(content=bytes(doc["data"]), media_type=doc.get("mime", "image/jpeg"), headers={"Cache-Control": "private, no-cache"})
+
+
+COVER_TYPES = {"image/jpeg", "image/png", "image/webp"}
+MAX_COVER_BYTES = 15 * 1024 * 1024
+
+
+def _is_image(data: bytes) -> bool:
+    import io
+
+    from PIL import Image
+
+    try:
+        Image.open(io.BytesIO(data)).verify()
+        return True
+    except Exception:
+        return False
+
+
+@router.put("/characters/{character_id}/cover")
+async def replace_cover(character_id: str, file: UploadFile = File(...), user: dict = Depends(current_user)):
+    """Sostituisce la cover con una foto vera del personaggio: è il riferimento del volto per
+    tutte le foto future (Studio e blog). Non consuma generazioni, quindi niente abbonamento."""
+    await _owned_character(character_id, user)
+    if file.content_type not in COVER_TYPES:
+        raise HTTPException(status_code=400, detail="Formato non supportato: usa JPEG, PNG o WebP")
+    data = await file.read(MAX_COVER_BYTES + 1)
+    if len(data) > MAX_COVER_BYTES:
+        raise HTTPException(status_code=413, detail="Immagine troppo grande (max 15 MB)")
+    if not _is_image(data):
+        raise HTTPException(status_code=400, detail="Il file non è un'immagine valida")
+    await _store_image(f"cover-{character_id}", image_gen.to_jpeg(data), user["id"], character_id, "cover")
+    version = datetime.now(timezone.utc).isoformat()
+    await database.db.characters.update_one({"id": character_id}, {"$set": {"cover_updated_at": version}})
+    return {"ok": True, "cover_version": version}
 
 
 @router.get("/photos/{photo_id}")

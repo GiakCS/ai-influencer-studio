@@ -34,16 +34,54 @@ Generazione: ogni giorno alle `BLOG_DAILY_HOUR` (fuso `BLOG_TIMEZONE`) vengono c
 
 ## Deploy su Railway
 
-1. **Database**: in Railway *New → Database → MongoDB* (oppure MongoDB Atlas M0) e copia la connection string.
-2. **Servizio**: *New → GitHub Repo* → questo repository, *Root Directory* = `web`. Railway trova
-   `railway.json` e costruisce il `Dockerfile` (fase Node per il sito, fase Python per l'API).
-3. **Variabili** (Settings → Variables): `MONGO_URL`, `APP_URL=https://<dominio>.up.railway.app`,
-   `JWT_SECRET` (stringa casuale lunga), `GEMINI_API_KEY`, `BLOG_ADMIN_EMAILS`,
-   `BLOG_SCHEDULER_ENABLED=true`, `BILLING_DISABLED=true` se lo Studio non deve vendere abbonamenti.
-4. **Dominio**: Settings → Networking → *Generate Domain* (o il tuo dominio con CNAME).
-5. Ogni push sul branch collegato rifà build e deploy; il controllo di salute è `GET /api/health`.
+Tutto si configura dal pannello di Railway: il vecchio file `railway.json` (Config as Code) è
+deprecato e i servizi nuovi non lo leggono più.
 
-Tieni **una sola istanza** (`numReplicas: 1`): lo scheduler e il rate limit vivono nel processo.
+1. **Servizio del sito**: *New Project → Deploy from GitHub repo* → questo repository, branch `main`.
+   Se il repository non compare, autorizza la GitHub App di Railway su di esso
+   (github.com/settings/installations → Railway → *Only select repositories*).
+2. **Database**: nello stesso progetto *+ Create → Database → MongoDB*. Il modello crea il servizio
+   e il suo volume montato su `/data/db`. Porta il volume a **5 GB** (clic sul volume → *Live Resize*):
+   MongoDB rifiuta di creare indici con meno di 500 MB liberi (`OutOfDiskSpace`).
+3. **Impostazioni del servizio del sito** (*Settings*):
+   - *Source → Root Directory* = `web` (senza, Railpack non sa cosa costruire);
+   - *Railway Config File*: vuoto. Railway usa da solo il `Dockerfile` in `web/`
+     (fase Node per il sito, fase Python per l'API);
+   - *Deploy → Healthcheck Path* = `/api/health`;
+   - *Networking → Generate Domain*, porta **8080** (Railway passa `PORT=8080` al container).
+4. **Variabili** del servizio del sito (*Variables → Raw Editor*):
+   ```
+   MONGO_URL=${{MongoDB.MONGO_URL}}
+   APP_URL=https://<dominio>.up.railway.app
+   JWT_SECRET=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+   GEMINI_API_KEY=<chiave>
+   BLOG_ADMIN_EMAILS=<tua email>
+   BILLING_DISABLED=true
+   BLOG_SCHEDULER_ENABLED=false
+   ```
+   `${{MongoDB.MONGO_URL}}` è un riferimento al servizio del database: se il servizio ha un altro
+   nome, scrivi `${{` e scegli dall'elenco. Non creare una variabile `PORT`.
+   Poi premi **Apply changes / Deploy**: finché le modifiche restano "staged" il deploy non le vede.
+5. **Verifica**: nei Deploy Logs `Application startup complete` e `Uvicorn running on http://0.0.0.0:8080`;
+   `GET /api/health` risponde `{"ok":true}`. Su Railway l'app si ferma subito con
+   `Variabili mancanti su questo servizio: ...` se manca `MONGO_URL`, `APP_URL` o `JWT_SECRET`.
+6. **Primo accesso**: registrati con l'email di `BLOG_ADMIN_EMAILS`, poi aggiungi
+   `REGISTRATION_DISABLED=true`. Accendi `BLOG_SCHEDULER_ENABLED=true` dopo aver collegato il personaggio.
+
+Ogni push sul branch collegato rifà build e deploy. Se cambi dominio aggiorna `APP_URL`: il server
+accetta login e modifiche solo da quell'origine (protezione CSRF).
+
+Tieni **una sola istanza** (è già il valore predefinito): lo scheduler e il rate limit vivono nel processo.
+
+### Password dimenticata
+
+Il sito non ha ancora il recupero via email. Per reimpostare una password (anche quella admin):
+
+1. Installa una volta la CLI: `npm install -g @railway/cli`, poi `railway login`.
+2. In Railway clic destro sul servizio del sito → **Copy SSH Command** e incollalo nel terminale.
+3. Dentro il container: `python scripts/reset_password.py tua@email.it` (chiede due volte la nuova password).
+
+L'avviso `JWT_SECRET non impostato` che può comparire durante lo script è innocuo: lo script non usa le sessioni.
 
 ## Cosa serve (una volta sola)
 

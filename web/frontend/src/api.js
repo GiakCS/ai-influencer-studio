@@ -64,6 +64,11 @@ export const publishBlogPost = (id) => client.post(`/blog/admin/posts/${id}/publ
 export const unpublishBlogPost = (id) => client.post(`/blog/admin/posts/${id}/unpublish`).then(data);
 export const updateBlogPost = (id, caption) => client.patch(`/blog/admin/posts/${id}`, { caption }).then(data);
 export const deleteBlogPost = (id) => client.delete(`/blog/admin/posts/${id}`).then(data);
+export const replaceCover = (id, file) => {
+  const form = new FormData();
+  form.append('file', file);
+  return client.put(`/characters/${id}/cover`, form).then(data);
+};
 export const uploadBlogPost = (file, caption, publish) => {
   const form = new FormData();
   form.append('file', file);

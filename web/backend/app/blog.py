@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/blog", tags=["blog"])
 
 PUBLIC_CACHE = "public, max-age=86400"
+# Il ritratto è la cover del personaggio e si può sostituire dallo Studio: cache breve
+PORTRAIT_CACHE = "public, max-age=300"
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 POST_FIELDS = {"_id": 0, "id": 1, "image_id": 1, "caption": 1, "scene": 1, "status": 1, "created_at": 1, "published_at": 1}
 
@@ -126,7 +128,7 @@ async def portrait():
     doc = await database.db.images.find_one({"id": f"cover-{s.get('character_id')}"}) if s.get("character_id") else None
     if not doc:
         raise HTTPException(status_code=404, detail="Ritratto non disponibile")
-    return Response(content=bytes(doc["data"]), media_type=doc.get("mime", "image/jpeg"), headers={"Cache-Control": PUBLIC_CACHE})
+    return Response(content=bytes(doc["data"]), media_type=doc.get("mime", "image/jpeg"), headers={"Cache-Control": PORTRAIT_CACHE})
 
 
 # ---------------- Admin ----------------

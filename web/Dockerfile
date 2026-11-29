@@ -13,6 +13,8 @@ WORKDIR /app/backend
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
+# Script di manutenzione da lanciare via SSH (es. python scripts/reset_password.py)
+COPY backend/scripts ./scripts
 COPY --from=frontend /build/dist /app/frontend/dist
 ENV FRONTEND_DIST=/app/frontend/dist
 # Railway (e Fly.io) passano la porta nella variabile PORT

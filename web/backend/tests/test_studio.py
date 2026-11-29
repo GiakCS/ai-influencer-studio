@@ -171,3 +171,58 @@ async def test_expired_subscription_is_refreshed_from_stripe(client, db, fake_im
 
     monkeypatch.setattr(billing, "_retrieve_subscription", renewed)
     assert (await client.post("/api/characters", json=CHARACTER)).status_code == 201
+
+
+def _png(color=(200, 120, 90)) -> bytes:
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (40, 50), color).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+async def test_replace_cover_with_own_photo(client, db, fake_images):
+    owner = await signup(client)
+    await make_subscriber(db, owner["id"])
+    char = (await client.post("/api/characters", json=CHARACTER)).json()
+    await _wait_batches()
+
+    response = await client.put(
+        f"/api/characters/{char['id']}/cover", files={"file": ("camilla.png", _png(), "image/png")}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["cover_version"]
+
+    cover = await client.get(f"/api/characters/{char['id']}/cover")
+    assert cover.content.startswith(b"\xff\xd8")  # convertita in JPEG
+    assert cover.content != b"\xff\xd8cover"  # non è più quella generata
+
+
+async def test_replace_cover_rejects_non_images(client, db, fake_images):
+    owner = await signup(client)
+    await make_subscriber(db, owner["id"])
+    char = (await client.post("/api/characters", json=CHARACTER)).json()
+    url = f"/api/characters/{char['id']}/cover"
+
+    gif = await client.put(url, files={"file": ("x.gif", b"GIF89a", "image/gif")})
+    assert gif.status_code == 400
+    fake = await client.put(url, files={"file": ("x.png", b"non sono un'immagine", "image/png")})
+    assert fake.status_code == 400
+    cover = await client.get(f"/api/characters/{char['id']}/cover")
+    assert cover.content == b"\xff\xd8cover"  # la cover originale resta
+
+
+async def test_replace_cover_only_by_owner(client, db, fake_images):
+    owner = await signup(client)
+    await make_subscriber(db, owner["id"])
+    char = (await client.post("/api/characters", json=CHARACTER)).json()
+
+    async with make_client() as intruder:
+        await signup(intruder, "eve@example.com")
+        response = await intruder.put(
+            f"/api/characters/{char['id']}/cover", files={"file": ("x.png", _png(), "image/png")}
+        )
+        assert response.status_code == 404
+    assert (await client.get(f"/api/characters/{char['id']}/cover")).content == b"\xff\xd8cover"

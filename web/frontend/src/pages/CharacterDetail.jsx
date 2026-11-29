@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Images, Info, Loader2, Play, Video, X } from 'lucide-react';
+import { ChevronLeft, ImageUp, Images, Info, Loader2, Play, Video, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { coverUrl, errorMessage, generatePhotos, generateVideo, getCharacter, mediaUrl } from '../api';
+import { coverUrl, errorMessage, generatePhotos, generateVideo, getCharacter, mediaUrl, replaceCover } from '../api';
 import { GalleryModal } from '../components/GalleryModal';
 import { GenerationControls } from '../components/GenerationControls';
 import { useAuth } from '../context/AuthContext';
@@ -28,6 +28,26 @@ export default function CharacterDetail() {
   const pollRef = useRef(null);
   const [character, setCharacter] = useState(null);
   const [galleryMode, setGalleryMode] = useState(null);
+  const coverInputRef = useRef(null);
+  const [coverVersion, setCoverVersion] = useState('');
+  const [coverUploading, setCoverUploading] = useState(false);
+
+  // La cover è il riferimento del volto per tutte le foto future (Studio e blog)
+  const onCoverSelected = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setCoverUploading(true);
+    try {
+      const result = await replaceCover(id, file);
+      setCoverVersion(result.cover_version);
+      toast.success('Cover sostituita: le prossime foto useranno questo volto');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setCoverUploading(false);
+    }
+  };
   const [lightbox, setLightbox] = useState(null);
   const [theme, setTheme] = useState('');
   const [style, setStyle] = useState('standard');
@@ -116,11 +136,17 @@ export default function CharacterDetail() {
       <div className="grid lg:grid-cols-[380px_1fr] gap-8 items-start">
       <aside className="lg:sticky lg:top-24">
       <div className="relative rounded-2xl overflow-hidden mb-5 card-surface aspect-[4/5]">
-        <img src={coverUrl(character.id)} alt={character.name} className="w-full h-full object-cover object-top" data-testid="character-cover-image" />
+        <img src={coverUrl(character.id, coverVersion)} alt={character.name} className="w-full h-full object-cover object-top" data-testid="character-cover-image" />
         <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-full bg-black/70 backdrop-blur text-[11px] font-bold tracking-widest" data-testid="character-media-count">
           {character.photo_count} FOTO · {character.video_count || 0} VIDEO
         </div>
       </div>
+      <input ref={coverInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onCoverSelected} data-testid="cover-file-input" />
+      <button onClick={() => coverInputRef.current?.click()} disabled={coverUploading} className="w-full card-surface rounded-xl py-3 mb-5 text-sm font-bold flex items-center justify-center gap-2 hover:bg-[var(--card-2)] transition-colors disabled:opacity-60" data-testid="replace-cover-button">
+        {coverUploading ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <ImageUp size={16} className="text-[var(--pink)]" aria-hidden="true" />}
+        {coverUploading ? 'Caricamento...' : 'Sostituisci cover'}
+      </button>
+      <p className="text-xs text-[var(--muted)] -mt-3 mb-5">Usa un ritratto vero: frontale, ben illuminato, solo il viso del personaggio. Diventa il riferimento del volto per le foto future.</p>
 
       </aside>
       <div className="min-w-0">

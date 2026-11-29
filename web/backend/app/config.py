@@ -25,6 +25,19 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+# In locale i valori predefiniti (localhost) vanno bene; in cloud no: senza queste variabili
+# l'app proverebbe a usare un MongoDB su localhost e cookie senza https.
+REQUIRED_IN_CLOUD = ("MONGO_URL", "APP_URL", "JWT_SECRET")
+
+
+def missing_cloud_settings(env=None) -> list:
+    """Variabili obbligatorie mancanti quando l'app gira su Railway (che imposta sempre RAILWAY_*)."""
+    env = os.environ if env is None else env
+    if not any(key.startswith("RAILWAY_") for key in env):
+        return []
+    return [name for name in REQUIRED_IN_CLOUD if not env.get(name, "").strip()]
+
+
 @dataclass
 class Settings:
     mongo_url: str = os.environ.get("MONGO_URL", "mongodb://localhost:27017")

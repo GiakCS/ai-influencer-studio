@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import auth_routes, billing, blog, studio
 from . import db as database
-from .config import settings
+from .config import missing_cloud_settings, settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -25,6 +25,15 @@ ORIGIN_CHECK_EXEMPT = {"/api/billing/webhook"}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Fermati subito invece di aspettare 30 s un MongoDB su localhost che non esiste
+    required = missing_cloud_settings()
+    if required:
+        message = (
+            f"Variabili mancanti su questo servizio: {', '.join(required)}. "
+            "Impostale in Railway (servizio del sito → Variables) e applica le modifiche."
+        )
+        logger.error(message)
+        raise RuntimeError(message)
     await database.create_indexes(database.db)
     await studio.release_interrupted_jobs(database.db)
     await blog.release_interrupted_generation()
