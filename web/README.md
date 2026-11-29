@@ -73,6 +73,16 @@ accetta login e modifiche solo da quell'origine (protezione CSRF).
 
 Tieni **una sola istanza** (è già il valore predefinito): lo scheduler e il rate limit vivono nel processo.
 
+### Password dimenticata
+
+Il sito non ha ancora il recupero via email. Per reimpostare una password (anche quella admin):
+
+1. Installa una volta la CLI: `npm install -g @railway/cli`, poi `railway login`.
+2. In Railway clic destro sul servizio del sito → **Copy SSH Command** e incollalo nel terminale.
+3. Dentro il container: `python scripts/reset_password.py tua@email.it` (chiede due volte la nuova password).
+
+L'avviso `JWT_SECRET non impostato` che può comparire durante lo script è innocuo: lo script non usa le sessioni.
+
 ## Cosa serve (una volta sola)
 
 | Cosa | Dove | Note |
