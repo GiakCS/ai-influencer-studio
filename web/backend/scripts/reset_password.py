@@ -19,6 +19,9 @@ from pathlib import Path
 # Lanciato come `python scripts/...` Python vede solo la cartella scripts: aggiungiamo backend/
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from motor.motor_asyncio import AsyncIOMotorClient  # noqa: E402
+
+from app.config import settings  # noqa: E402
 from app.security import hash_password  # noqa: E402
 
 MIN_LENGTH = 8
@@ -43,6 +46,16 @@ async def reset_password(database, email: str, password: str) -> bool:
     return result.matched_count == 1
 
 
+async def run(email: str, password: str) -> bool:
+    # Il client va creato qui dentro, sull'event loop di asyncio.run(): quello globale di app.db
+    # nasce all'import, legato a un altro loop, e le risposte di MongoDB non arriverebbero mai
+    client = AsyncIOMotorClient(settings.mongo_url)
+    try:
+        return await reset_password(client[settings.db_name], email, password)
+    finally:
+        client.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("email")
@@ -57,9 +70,7 @@ def main() -> int:
         print("Le due password non coincidono")
         return 1
 
-    from app import db  # importato qui: si collega a MONGO_URL solo quando serve
-
-    found = asyncio.run(reset_password(db.db, args.email, password))
+    found = asyncio.run(run(args.email, password))
     if not found:
         print(f"Nessun account con email {args.email.strip().lower()}")
         return 1

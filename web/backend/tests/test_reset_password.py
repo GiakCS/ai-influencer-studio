@@ -28,6 +28,22 @@ async def test_email_inesistente(db):
     assert await reset_script.reset_password(db, "nessuno@example.com", "nuova-password-2026") is False
 
 
+def test_main_da_riga_di_comando(monkeypatch):
+    """Percorso completo di main(): argomenti, doppia richiesta password, client creato nel loop."""
+    import asyncio
+
+    from mongomock_motor import AsyncMongoMockClient
+
+    mock_client = AsyncMongoMockClient()
+    users = mock_client[reset_script.settings.db_name].users
+    asyncio.run(users.insert_one({"email": "admin@example.com"}))
+    monkeypatch.setattr(reset_script, "AsyncIOMotorClient", lambda url: mock_client)
+    monkeypatch.setattr(reset_script.sys, "argv", ["reset_password.py", "admin@example.com"])
+    monkeypatch.setattr(reset_script.getpass, "getpass", lambda prompt="": "nuova-password-2026")
+
+    assert reset_script.main() == 0
+
+
 def test_regole_password_uguali_alla_registrazione():
     assert reset_script.password_problem("corta") == "La password deve avere almeno 8 caratteri"
     assert reset_script.password_problem("é" * 37) == "La password è troppo lunga (massimo 72 byte)"
