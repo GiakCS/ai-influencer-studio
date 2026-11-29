@@ -78,3 +78,9 @@ export const uploadBlogPost = (file, caption, publish) => {
 };
 export const getBlogSettings = () => client.get('/blog/admin/settings').then(data);
 export const updateBlogSettings = (payload) => client.put('/blog/admin/settings', payload).then(data);
+
+// ---------------- Instagram ----------------
+export const getInstagramStatus = () => client.get('/integrations/instagram/status').then(data);
+export const connectInstagram = () => client.get('/integrations/instagram/connect').then(data);
+export const disconnectInstagram = () => client.post('/integrations/instagram/disconnect').then(data);
+export const publishToInstagram = (postId) => client.post(`/integrations/instagram/posts/${postId}`).then(data);

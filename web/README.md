@@ -83,6 +83,44 @@ Il sito non ha ancora il recupero via email. Per reimpostare una password (anche
 
 L'avviso `JWT_SECRET non impostato` che può comparire durante lo script è innocuo: lo script non usa le sessioni.
 
+## Instagram
+
+Dal pannello admin (`/admin/collegamenti`) colleghi l'account Instagram di Camilla e poi, nella scheda
+**Pubblicati**, ogni post ha il pulsante *Pubblica su Instagram*. Si usa l'**API di Instagram con login
+Instagram** (non serve una Pagina Facebook).
+
+**Una volta sola, su Instagram e Meta:**
+
+1. Nell'app Instagram: *Impostazioni → Tipo di account → Passa a un account professionale* (Creator).
+2. Su [developers.facebook.com/apps](https://developers.facebook.com/apps) → *Crea app* → caso d'uso
+   *Gestisci messaggi e contenuti su Instagram* → *API con login Instagram*.
+3. *Ruoli dell'app → Ruoli → Aggiungi persone → Tester di Instagram* con l'account di Camilla, poi accetta
+   l'invito dall'app Instagram (*Impostazioni → App e siti web → Inviti per tester*). Finché l'app usa solo
+   account con un ruolo non serve la verifica dell'app (App Review).
+4. In *Configura l'accesso aziendale (business login)* aggiungi come URI di reindirizzamento OAuth:
+   `https://camillawiththeflowers.up.railway.app/api/integrations/instagram/callback`
+   (è `APP_URL` + `/api/integrations/instagram/callback`; la pagina Collegamenti lo mostra e lo copia).
+5. Copia *ID app di Instagram* e *Chiave segreta app di Instagram* (non quelli dell'app Facebook).
+
+**Su Railway** (*Variables*, poi *Apply changes*):
+```
+INSTAGRAM_APP_ID=<ID app di Instagram>
+INSTAGRAM_APP_SECRET=<chiave segreta app di Instagram>
+```
+
+**Come funziona:**
+
+- Collega: il server firma uno `state` (JWT, 10 minuti) e apre `instagram.com/oauth/authorize` con i soli
+  permessi `instagram_business_basic` e `instagram_business_content_publish`. Al ritorno scambia il `code`
+  con un token breve e poi con uno da 60 giorni, salvato **cifrato** (Fernet, chiave derivata da
+  `JWT_SECRET`) nella collezione `integrations`. Se cambi `JWT_SECRET` basta ricollegare.
+- Il token si rinnova da solo quando pubblichi (al massimo una volta al giorno): se non pubblichi nulla
+  per 60 giorni scade e va ricollegato.
+- Pubblica: Instagram scarica la foto da `/api/integrations/instagram/media/<id>.jpg`, una copia
+  ritagliata al centro in 4:5 (le foto generate sono 3:4, che il feed rifiuta). Il post riceve
+  l'etichetta *Info AI* (`is_ai_generated=true`). Funziona solo per post già pubblicati sul blog, una
+  volta per post; le foto in stile *Sexy* sono rifiutate dal server. Limite Meta: 100 post ogni 24 ore.
+
 ## Cosa serve (una volta sola)
 
 | Cosa | Dove | Note |

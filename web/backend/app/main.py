@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth_routes, billing, blog, studio
+from . import auth_routes, billing, blog, instagram, studio
 from . import db as database
 from .config import missing_cloud_settings, settings
 
@@ -95,6 +95,7 @@ app.include_router(auth_routes.router)
 app.include_router(billing.router)
 app.include_router(studio.router)
 app.include_router(blog.router)
+app.include_router(instagram.router)
 
 
 @app.get("/api/health")

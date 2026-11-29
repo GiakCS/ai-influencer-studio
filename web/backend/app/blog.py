@@ -27,7 +27,8 @@ PUBLIC_CACHE = "public, max-age=86400"
 # Il ritratto è la cover del personaggio e si può sostituire dallo Studio: cache breve
 PORTRAIT_CACHE = "public, max-age=300"
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
-POST_FIELDS = {"_id": 0, "id": 1, "image_id": 1, "caption": 1, "scene": 1, "status": 1, "created_at": 1, "published_at": 1}
+POST_FIELDS = {"_id": 0, "id": 1, "image_id": 1, "caption": 1, "scene": 1, "status": 1, "created_at": 1, "published_at": 1,
+               "instagram": 1}
 
 DEFAULT_SETTINGS = {
     "display_name": "Camilla",

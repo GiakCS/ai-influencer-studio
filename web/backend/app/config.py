@@ -81,6 +81,10 @@ class Settings:
     gemini_text_model: str = os.environ.get("GEMINI_TEXT_MODEL", "gemini-2.5-flash")
     registration_disabled: bool = _bool("REGISTRATION_DISABLED")
 
+    # App Meta con "Instagram API con login Instagram" (developers.facebook.com)
+    instagram_app_id: str = os.environ.get("INSTAGRAM_APP_ID", "")
+    instagram_app_secret: str = os.environ.get("INSTAGRAM_APP_SECRET", "")
+
     frontend_dist: Path = Path(os.environ.get("FRONTEND_DIST", BACKEND_DIR.parent / "frontend" / "dist"))
 
     def __post_init__(self):

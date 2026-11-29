@@ -1,15 +1,36 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Check, EyeOff, Loader2, LogOut, Pencil, Settings, Sparkles, Trash2, Upload } from 'lucide-react';
+import { Check, EyeOff, Instagram, Link2, Loader2, LogOut, Pencil, Settings, Sparkles, Trash2, Upload } from 'lucide-react';
 import {
-  blogAdminMediaUrl, deleteBlogPost, errorMessage, getBlogAllPosts, getBlogStatus,
-  publishBlogPost, triggerBlogGenerate, unpublishBlogPost, updateBlogPost, uploadBlogPost,
+  blogAdminMediaUrl, deleteBlogPost, errorMessage, getBlogAllPosts, getBlogStatus, getInstagramStatus,
+  publishBlogPost, publishToInstagram, triggerBlogGenerate, unpublishBlogPost, updateBlogPost, uploadBlogPost,
 } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { AdminGuard } from '../../components/blog/AdminGuard';
 
-const PostRow = ({ post, onPublish, onUnpublish, onDelete, onSaveCaption }) => {
+const InstagramAction = ({ post, connected, onDone }) => {
+  const [busy, setBusy] = useState(false);
+  if (post.instagram?.permalink) {
+    return <a href={post.instagram.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-[#8C6A5D] hover:underline"><Instagram size={12} /> Vedi su Instagram</a>;
+  }
+  if (post.instagram) return <span className="inline-flex items-center gap-1 text-xs text-[#A8B5A1]"><Instagram size={12} /> Su Instagram</span>;
+  if (!connected) return null;
+  const publish = async () => {
+    if (!window.confirm('Pubblicare questa foto su Instagram? Verrà ritagliata in 4:5 e avrà l\'etichetta "Info AI".')) return;
+    setBusy(true);
+    try { await publishToInstagram(post.id); toast.success('Pubblicato su Instagram'); onDone(); }
+    catch (error) { toast.error(errorMessage(error, 'Pubblicazione su Instagram non riuscita')); }
+    finally { setBusy(false); }
+  };
+  return (
+    <button onClick={publish} disabled={busy} className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border border-[#8C6A5D] text-[#8C6A5D] disabled:opacity-50">
+      {busy ? <Loader2 className="spin" size={12} /> : <Instagram size={12} strokeWidth={2} />} {busy ? 'Pubblicazione...' : 'Pubblica su Instagram'}
+    </button>
+  );
+};
+
+const PostRow = ({ post, igConnected, onInstagramDone, onPublish, onUnpublish, onDelete, onSaveCaption }) => {
   const [editing, setEditing] = useState(false);
   const [caption, setCaption] = useState(post.caption);
   const [busy, setBusy] = useState(false);
@@ -47,7 +68,10 @@ const PostRow = ({ post, onPublish, onUnpublish, onDelete, onSaveCaption }) => {
           {isDraft ? (
             <button onClick={() => onPublish(post.id)} className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-[#8C6A5D] text-white hover:-translate-y-0.5 transition-transform"><Check size={12} strokeWidth={2} /> Pubblica</button>
           ) : (
-            <button onClick={() => onUnpublish(post.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-[#5C5A58] hover:text-[#2C2A29]"><EyeOff size={12} /> Rimetti in bozza</button>
+            <>
+              <InstagramAction post={post} connected={igConnected} onDone={onInstagramDone} />
+              <button onClick={() => onUnpublish(post.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-[#5C5A58] hover:text-[#2C2A29]"><EyeOff size={12} /> Rimetti in bozza</button>
+            </>
           )}
           <button onClick={remove} className="inline-flex items-center gap-1 text-xs font-semibold text-[#D17A58] hover:underline"><Trash2 size={12} /> Elimina</button>
         </div>
@@ -97,6 +121,7 @@ function Dashboard() {
   const [status, setStatus] = useState({ generating: false, done: 0, total: 0, failed: 0 });
   const [loading, setLoading] = useState(true);
   const [showUpload, setShowUpload] = useState(false);
+  const [igConnected, setIgConnected] = useState(false);
   const wasGenerating = useRef(false);
 
   const load = useCallback(async () => {
@@ -114,6 +139,7 @@ function Dashboard() {
   }, []);
 
   useEffect(() => { document.title = 'Admin · Camilla'; load(); }, [load]);
+  useEffect(() => { getInstagramStatus().then((s) => setIgConnected(s.connected)).catch(() => {}); }, []);
   useEffect(() => {
     if (!status.generating) return undefined;
     const t = setInterval(load, 4000);
@@ -145,6 +171,7 @@ function Dashboard() {
             <h1 className="font-blog-serif text-4xl font-light text-[#2C2A29] mt-1">Gestisci il diario</h1>
           </div>
           <div className="flex items-center gap-2">
+            <button onClick={() => navigate('/admin/collegamenti')} className="w-11 h-11 rounded-full border border-[#E5E0D8] flex items-center justify-center hover:bg-white" aria-label="Collegamenti"><Link2 size={18} strokeWidth={1.5} /></button>
             <button onClick={() => navigate('/admin/impostazioni')} className="w-11 h-11 rounded-full border border-[#E5E0D8] flex items-center justify-center hover:bg-white" aria-label="Impostazioni"><Settings size={18} strokeWidth={1.5} /></button>
             <button onClick={async () => { await logout(); navigate('/'); }} className="w-11 h-11 rounded-full border border-[#E5E0D8] flex items-center justify-center hover:bg-white" aria-label="Esci"><LogOut size={18} strokeWidth={1.5} /></button>
           </div>
@@ -180,7 +207,7 @@ function Dashboard() {
         ) : list.length ? (
           <div className="space-y-3">
             {list.map((post) => (
-              <PostRow key={post.id} post={post}
+              <PostRow key={post.id} post={post} igConnected={igConnected} onInstagramDone={load}
                 onPublish={act(publishBlogPost, 'Post pubblicato', 'Pubblicazione non riuscita')}
                 onUnpublish={act(unpublishBlogPost, 'Post rimesso in bozza', 'Operazione non riuscita')}
                 onDelete={act(deleteBlogPost, 'Post eliminato', 'Eliminazione non riuscita')}

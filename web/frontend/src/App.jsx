@@ -17,6 +17,7 @@ import BlogPost from './pages/blog/BlogPost';
 import BlogAbout from './pages/blog/BlogAbout';
 import AdminDashboard from './pages/blog/AdminDashboard';
 import AdminSettings from './pages/blog/AdminSettings';
+import AdminConnections from './pages/blog/AdminConnections';
 import BlogNotFound from './pages/blog/BlogNotFound';
 
 const FullPageSpinner = () => (
@@ -64,6 +65,7 @@ export default function App() {
             {/* Pannello admin del blog: il backend verifica BLOG_ADMIN_EMAILS */}
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/impostazioni" element={<AdminSettings />} />
+            <Route path="/admin/collegamenti" element={<AdminConnections />} />
             <Route element={<Layout />}>
               <Route path="/abbonamento" element={<Subscribe />} />
               <Route path="/abbonamento/ok" element={<SubscribeSuccess />} />
