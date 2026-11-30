@@ -30,3 +30,8 @@ memoria e servizi simulati, quindi non consumano credito. I test in
 Il browser richiede di scegliere la cartella locale al primo salvataggio. Seleziona
 `C:\Users\giakc\OneDrive\Immagini`; i salvataggi successivi potranno riutilizzare
 l'autorizzazione della cartella.
+## Generatore di Reel (server MCP locale)
+
+La cartella `reel-mcp/` contiene un server MCP che genera Reel 9:16 gratis sul PC
+(edge-tts + Pexels/Pixabay/foto locali + FFmpeg). Installazione e configurazione in
+Claude Desktop e Claude Code: [`reel-mcp/README.md`](reel-mcp/README.md).
