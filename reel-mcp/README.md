@@ -188,7 +188,7 @@ Senza chiavi il server funziona lo stesso con le foto locali di Camilla.
 | `PIXABAY_API_KEY` | nessuna | la tua chiave |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | cercati nel PATH | `C:\ffmpeg\bin\ffmpeg.exe` |
 | `HEYGEN_API_KEY` | nessuna | chiave API HeyGen (sezione 4.3) |
-| `SADTALKER_DIR` | nessuna | `C:\Users\giakc\Progetti\SadTalker` (sezione 4.3) |
+| `SADTALKER_DIR` | nessuna | `C:\Users\giakc\Progetti\SadTalker` (sezione 4.4) |
 | `SADTALKER_PYTHON` | nessuna | `C:\Users\giakc\Progetti\SadTalker\.venv\Scripts\python.exe` |
 
 ### 4.1 Claude Desktop
