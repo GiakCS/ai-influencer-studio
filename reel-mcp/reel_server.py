@@ -37,7 +37,7 @@ mcp = _Server(
         "Flusso tipico: scrivi uno script parlato breve (15-45 secondi, circa 2,5 parole al secondo), "
         "poi usa crea_reel. Per più controllo: crea_voce -> cerca_media / elenca_media_locali -> "
         "assembla_reel. Le parole chiave per Pexels/Pixabay funzionano meglio in inglese. "
-        "Per un Reel in cui Camilla si muove e parla: anima_foto_parlante sul primo piano, poi "
+        "Per un Reel in cui Camilla si muove e parla: anima_foto_parlante (HeyGen o SadTalker) su ogni scena con Camilla, poi "
         "crea_reel_storyboard con la clip come prima scena, le altre scene, il testo e la schermata finale. "
         "Lo script parlato va nella lingua della voce scelta (la voce di default è inglese). "
         "Se qualcosa non va, chiama stato_configurazione."
@@ -193,19 +193,27 @@ async def anima_foto_parlante(
     nome: str = "",
     voce: str = VOCE_DEFAULT,
     velocita: str = "+0%",
+    motore: str = "auto",
+    espressivita: str = "medium",
+    motion_prompt: str = "",
     movimento_testa: bool = False,
 ) -> dict:
-    """Fa parlare Camilla: da una foto (meglio un primo piano frontale) e una frase crea una
-    clip in cui labbra, sguardo e testa si muovono in sincrono con la voce (SadTalker, gratis).
+    """Fa parlare Camilla: da una foto (meglio un primo piano frontale, volto ben visibile) e una
+    frase crea una clip 9:16 in cui Camilla pronuncia la frase.
 
     - testo: la frase da dire (la voce viene generata con edge-tts), OPPURE
     - audio: un file audio già pronto.
-    - movimento_testa: False = testa quasi ferma (più naturale sulla foto intera).
-    Lento su PC senza GPU NVIDIA (alcuni minuti). Usa la clip come prima scena di
-    crea_reel_storyboard."""
+    - motore: "heygen" (a pagamento, volto, espressioni e gesti realistici, ~1-3 minuti),
+      "sadtalker" (gratis, locale, solo volto, lento senza GPU) oppure "auto"
+      (HeyGen se HEYGEN_API_KEY è impostata, altrimenti SadTalker).
+    - espressivita (HeyGen): "low", "medium", "high".
+    - motion_prompt (HeyGen): gesti in inglese, es. "gentle smile, slight head tilt, warm look".
+    - movimento_testa (SadTalker): False = testa quasi ferma.
+    Usa la clip come prima scena di crea_reel_storyboard."""
     try:
         return await pipeline.anima_foto_parlante(carica_config(), foto, testo, audio, nome or None,
-                                                  voce, velocita, movimento_testa)
+                                                  voce, velocita, movimento_testa, motore, espressivita,
+                                                  motion_prompt)
     except ReelError as exc:
         raise _errore_leggibile(exc) from exc
 

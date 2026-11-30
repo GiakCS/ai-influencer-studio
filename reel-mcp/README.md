@@ -48,7 +48,7 @@ protocollo; i log vanno su stderr (e li trovi nei log di Claude Desktop).
 | `elenca_media_locali` | Elenca foto/video di una cartella, filtrando per nome (es. "serra", "piscina"). |
 | `assembla_reel` | Monta il Reel da una lista di media + audio (+ sottotitoli, musica, firma). |
 | `elenca_voci` | Voci disponibili per lingua (`it`, `en`, `en-GB`...). |
-| `anima_foto_parlante` | Camilla che parla: da una foto e una frase, clip con labbra, sguardo e testa sincronizzati (SadTalker, sezione 4.3). |
+| `anima_foto_parlante` | Camilla che parla: da una foto e una frase, clip 9:16 sincronizzata con la voce. Motore HeyGen (realistico, a pagamento, sezione 4.3) o SadTalker (gratis, solo volto, sezione 4.4). |
 | `crea_reel_storyboard` | Reel narrativo breve scena per scena: durata e testo per ogni scena, voce, schermata finale con il nome. |
 | `info_video` | Risoluzione, durata, fps, codec e peso di un video. |
 | `stato_configurazione` | Diagnostica: FFmpeg trovato? chiavi impostate? cartelle? |
@@ -65,10 +65,11 @@ reel-mcp/
 │   ├── media.py          # Pexels, Pixabay, cartella locale
 │   ├── montaggio.py      # i comandi FFmpeg (segmenti, concatenazione, finale)
 │   ├── storyboard.py     # Reel a scene: testi per scena, schermata finale, voce da una scena
+│   ├── heygen.py         # client API HeyGen v3: carica foto e voce, crea il video, attende, scarica
 │   ├── parlato.py        # lancia SadTalker (installato a parte) per la foto parlante
 │   ├── pipeline.py       # le operazioni di alto livello chiamate dai tool
 │   └── errori.py         # ReelError: errori previsti con messaggio in italiano
-├── tests/                # 37 test (vedi sezione 6)
+├── tests/                # 41 test (vedi sezione 6)
 ├── requirements.txt
 └── pytest.ini
 ```
@@ -155,7 +156,7 @@ python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
-Devi vedere `37 passed`. I test non usano Internet né chiavi (edge-tts e le API sono simulate) ma
+Devi vedere `41 passed`. I test non usano Internet né chiavi (edge-tts e le API sono simulate) ma
 usano il tuo FFmpeg vero. Poi una prova reale con la voce:
 
 ```powershell
@@ -186,6 +187,7 @@ Senza chiavi il server funziona lo stesso con le foto locali di Camilla.
 | `PEXELS_API_KEY` | nessuna | la tua chiave |
 | `PIXABAY_API_KEY` | nessuna | la tua chiave |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | cercati nel PATH | `C:\ffmpeg\bin\ffmpeg.exe` |
+| `HEYGEN_API_KEY` | nessuna | chiave API HeyGen (sezione 4.3) |
 | `SADTALKER_DIR` | nessuna | `C:\Users\giakc\Progetti\SadTalker` (sezione 4.3) |
 | `SADTALKER_PYTHON` | nessuna | `C:\Users\giakc\Progetti\SadTalker\.venv\Scripts\python.exe` |
 
@@ -239,7 +241,35 @@ claude mcp list        # deve mostrare reel-creator: ✓ Connected
 
 Dentro Claude Code, `/mcp` mostra lo stato e i tool.
 
-### 4.3 Camilla che parla: SadTalker (facoltativo, gratis)
+### 4.3 Camilla che parla: HeyGen (motore principale)
+
+HeyGen anima la foto con labbra, espressioni, sguardo e piccoli gesti del busto in modo molto
+più credibile di SadTalker. Il server usa l'API v3 (`reel/heygen.py`):
+
+1. `POST https://api.heygen.com/v3/assets` carica la foto e l'MP3 della voce (edge-tts) e restituisce un `asset_id` per ciascuno;
+2. `POST /v3/videos` con `{"type": "image", "image": {"type": "asset_id", ...}, "audio_asset_id": ...,
+   "aspect_ratio": "9:16", "resolution": "1080p", "expressiveness": "medium", "motion_prompt": "..."}`;
+3. `GET /v3/videos/{video_id}` ogni 10 s finché `status` è `completed`, poi scarica `video_url`.
+
+Ogni richiesta di creazione porta un `Idempotency-Key`: se la rete cade e il server ritenta, HeyGen
+non crea (e non addebita) due volte lo stesso video.
+
+**Chiave API.** Il connettore HeyGen di claude.ai usa i crediti del tuo abbonamento web tramite
+login (OAuth); il server MCP locale invece ha bisogno di una **chiave API**
+(https://platform.heygen.com/api-keys, piano API HeyGen). Aggiungila al blocco `env`:
+
+```json
+"HEYGEN_API_KEY": "incolla-qui-la-chiave"
+```
+
+Con la chiave impostata `anima_foto_parlante` usa HeyGen in automatico (`motore="auto"`); senza,
+ripiega su SadTalker. Puoi sempre forzare `motore="heygen"` o `motore="sadtalker"`.
+
+**In alternativa, con il connettore HeyGen di Claude:** chiedi a Claude di generare la clip con il
+connettore (crediti dell'abbonamento), salva l'MP4 e passalo come scena a `crea_reel_storyboard`.
+Il montaggio, il testo, la firma e la schermata finale restano quelli del server locale.
+
+### 4.4 Camilla che parla: SadTalker (alternativa gratuita)
 
 [SadTalker](https://github.com/OpenTalker/SadTalker) (open source, Apache 2.0) prende una foto e
 un audio e anima volto, labbra, palpebre e testa. Usa PyTorch e circa 3,5 GB di modelli, quindi
@@ -328,6 +358,7 @@ python -m pytest -v          # un test per riga, con il nome
 | `test_montaggio.py` | Reel reale: 1080x1920, H.264/AAC, 30 fps, durata = audio + 0,4 s; percorsi con spazi e apostrofi; errori FFmpeg leggibili | sì | no |
 | `test_pipeline.py` | flusso completo `crea_voce` / `crea_reel` con edge-tts finto | sì | no |
 | `test_storyboard.py` | Reel a scene: durate, tempi dei testi, schermata finale, traccia audio anche senza voce; collegamento con un SadTalker finto | sì | no |
+| `test_heygen.py` | client HeyGen con API simulata: endpoint, header, corpo JSON 9:16, polling con 429/Retry-After, errori | no | no |
 | `test_server.py` | i 10 tool sono registrati con descrizione; gli errori arrivano a Claude in chiaro | no | no |
 | `test_stdio.py` | avvia davvero `python reel_server.py` e ci parla con il client MCP ufficiale, come Claude Desktop | no | no |
 

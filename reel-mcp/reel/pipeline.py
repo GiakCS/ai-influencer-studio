@@ -197,6 +197,7 @@ def stato(cfg: Config) -> dict:
         "pexels": "chiave impostata" if cfg.pexels_api_key else "manca PEXELS_API_KEY",
         "pixabay": "chiave impostata" if cfg.pixabay_api_key else "manca PIXABAY_API_KEY",
         "voce_default": VOCE_DEFAULT,
+        "heygen": "chiave impostata" if __import__("reel.heygen", fromlist=["x"]).chiave() else "manca HEYGEN_API_KEY",
         "sadtalker": __import__("reel.parlato", fromlist=["x"]).sadtalker_disponibile(),
         "firma_default": FIRMA_DEFAULT or "nessuna (imposta REEL_FIRMA)",
     }
@@ -214,9 +215,21 @@ async def anima_foto_parlante(
     voce_nome: str = VOCE_DEFAULT,
     velocita: str = "+0%",
     movimento_testa: bool = False,
+    motore: str = "auto",
+    espressivita: str = "medium",
+    motion_prompt: str = "",
 ) -> dict:
-    """Camilla che pronuncia una frase: voce (edge-tts, se passi il testo) + SadTalker."""
-    from . import parlato
+    """Camilla che pronuncia una frase: voce (edge-tts, se passi il testo) + animazione.
+
+    motore: "heygen" (a pagamento, volto ed espressioni realistici), "sadtalker" (gratis,
+    locale, solo volto) o "auto" = HeyGen se HEYGEN_API_KEY è impostata, altrimenti SadTalker.
+    """
+    from . import heygen, parlato
+
+    if motore == "auto":
+        motore = "heygen" if heygen.chiave() else "sadtalker"
+    if motore not in ("heygen", "sadtalker"):
+        raise ReelError("motore deve essere 'heygen', 'sadtalker' o 'auto'.")
 
     progetto = nome_progetto(nome)
     if testo:
@@ -226,9 +239,16 @@ async def anima_foto_parlante(
         percorso_audio = Path(audio).expanduser()
     else:
         raise ReelError("Passa il 'testo' da far dire a Camilla oppure un file 'audio'.")
-    clip = parlato.anima_foto(Path(foto).expanduser(), percorso_audio,
-                              cfg.cartella_lavoro / progetto / "parlato.mp4", cfg, movimento_testa)
-    return {"clip": str(clip), "audio": str(percorso_audio),
+    destinazione = cfg.cartella_lavoro / progetto / f"parlato_{motore}.mp4"
+    if motore == "heygen":
+        # Le chiamate HTTP sono bloccanti: le spostiamo in un thread per non fermare il server MCP.
+        import asyncio
+
+        clip = await asyncio.to_thread(heygen.anima_foto, Path(foto).expanduser(), percorso_audio,
+                                       destinazione, espressivita, motion_prompt)
+    else:
+        clip = parlato.anima_foto(Path(foto).expanduser(), percorso_audio, destinazione, cfg, movimento_testa)
+    return {"clip": str(clip), "audio": str(percorso_audio), "motore": motore,
             "durata_s": round(montaggio.durata(clip, cfg), 2)}
 
 
