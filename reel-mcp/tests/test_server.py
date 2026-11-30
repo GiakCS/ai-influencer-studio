@@ -5,7 +5,7 @@ import asyncio
 import reel_server
 
 ATTESI = {"stato_configurazione", "elenca_voci", "crea_voce", "cerca_media", "elenca_media_locali",
-          "assembla_reel", "crea_reel", "info_video"}
+          "assembla_reel", "crea_reel", "info_video", "anima_foto_parlante", "crea_reel_storyboard"}
 
 
 def test_tool_registrati_con_descrizione():

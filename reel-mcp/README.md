@@ -48,6 +48,8 @@ protocollo; i log vanno su stderr (e li trovi nei log di Claude Desktop).
 | `elenca_media_locali` | Elenca foto/video di una cartella, filtrando per nome (es. "serra", "piscina"). |
 | `assembla_reel` | Monta il Reel da una lista di media + audio (+ sottotitoli, musica, firma). |
 | `elenca_voci` | Voci disponibili per lingua (`it`, `en`, `en-GB`...). |
+| `anima_foto_parlante` | Camilla che parla: da una foto e una frase, clip con labbra, sguardo e testa sincronizzati (SadTalker, sezione 4.3). |
+| `crea_reel_storyboard` | Reel narrativo breve scena per scena: durata e testo per ogni scena, voce, schermata finale con il nome. |
 | `info_video` | Risoluzione, durata, fps, codec e peso di un video. |
 | `stato_configurazione` | Diagnostica: FFmpeg trovato? chiavi impostate? cartelle? |
 
@@ -62,9 +64,11 @@ reel-mcp/
 │   ├── sottotitoli.py    # raggruppa le parole in blocchi, scrive .srt / .ass, firma
 │   ├── media.py          # Pexels, Pixabay, cartella locale
 │   ├── montaggio.py      # i comandi FFmpeg (segmenti, concatenazione, finale)
+│   ├── storyboard.py     # Reel a scene: testi per scena, schermata finale, voce da una scena
+│   ├── parlato.py        # lancia SadTalker (installato a parte) per la foto parlante
 │   ├── pipeline.py       # le operazioni di alto livello chiamate dai tool
 │   └── errori.py         # ReelError: errori previsti con messaggio in italiano
-├── tests/                # 32 test (vedi sezione 6)
+├── tests/                # 37 test (vedi sezione 6)
 ├── requirements.txt
 └── pytest.ini
 ```
@@ -151,7 +155,7 @@ python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
-Devi vedere `32 passed`. I test non usano Internet né chiavi (edge-tts e le API sono simulate) ma
+Devi vedere `37 passed`. I test non usano Internet né chiavi (edge-tts e le API sono simulate) ma
 usano il tuo FFmpeg vero. Poi una prova reale con la voce:
 
 ```powershell
@@ -182,6 +186,8 @@ Senza chiavi il server funziona lo stesso con le foto locali di Camilla.
 | `PEXELS_API_KEY` | nessuna | la tua chiave |
 | `PIXABAY_API_KEY` | nessuna | la tua chiave |
 | `FFMPEG_PATH` / `FFPROBE_PATH` | cercati nel PATH | `C:\ffmpeg\bin\ffmpeg.exe` |
+| `SADTALKER_DIR` | nessuna | `C:\Users\giakc\Progetti\SadTalker` (sezione 4.3) |
+| `SADTALKER_PYTHON` | nessuna | `C:\Users\giakc\Progetti\SadTalker\.venv\Scripts\python.exe` |
 
 ### 4.1 Claude Desktop
 
@@ -233,6 +239,53 @@ claude mcp list        # deve mostrare reel-creator: ✓ Connected
 
 Dentro Claude Code, `/mcp` mostra lo stato e i tool.
 
+### 4.3 Camilla che parla: SadTalker (facoltativo, gratis)
+
+[SadTalker](https://github.com/OpenTalker/SadTalker) (open source, Apache 2.0) prende una foto e
+un audio e anima volto, labbra, palpebre e testa. Usa PyTorch e circa 3,5 GB di modelli, quindi
+vive in una sua cartella con un suo ambiente Python, separato dal server: il server lo lancia come
+processo esterno (`reel/parlato.py`).
+
+**Cosa aspettarsi.** Si muovono volto e testa, il corpo resta fermo. Su un PC senza scheda NVIDIA
+servono alcuni minuti per 3 secondi di parlato; con una NVIDIA bastano pochi secondi. Il risultato
+migliore si ottiene con un primo piano frontale e luce morbida.
+
+```powershell
+# SadTalker è testato con Python 3.10: installalo accanto alla tua versione principale
+winget install --id Python.Python.3.10 -e
+
+cd C:\Users\giakc\Progetti
+git clone https://github.com/OpenTalker/SadTalker.git
+cd SadTalker
+py -3.10 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# PyTorch: versione CPU (se hai una NVIDIA usa l'indirizzo "cu118" indicato su pytorch.org)
+python -m pip install torch==1.12.1 torchvision==0.13.1 torchaudio==0.12.1 --extra-index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+
+# Modelli (3,4 GB) da Hugging Face, nella cartella checkpoints
+python -m pip install huggingface_hub
+python -c "from huggingface_hub import snapshot_download; snapshot_download('vinthony/SadTalker', local_dir='checkpoints')"
+```
+
+Poi aggiungi al blocco `env` del server (sezione 4.1):
+
+```json
+"SADTALKER_DIR": "C:\\Users\\giakc\\Progetti\\SadTalker",
+"SADTALKER_PYTHON": "C:\\Users\\giakc\\Progetti\\SadTalker\\.venv\\Scripts\\python.exe"
+```
+
+`stato_configurazione` deve mostrare `"sadtalker": "pronto"`.
+
+Se usi versioni più recenti di Python/PyTorch, questi sono gli errori che ho incontrato e la cura:
+
+| Errore | Rimedio |
+|---|---|
+| `No module named 'torchvision.transforms.functional_tensor'` | in `.venv\Lib\site-packages\basicsr\data\degradations.py` sostituisci `functional_tensor` con `functional` |
+| `No module named 'pkg_resources'` | `python -m pip install "setuptools<70"` |
+| `module 'numpy' has no attribute 'float'` | `python -m pip install numpy==1.23.5 "scipy<1.12" "scikit-image<0.22"` |
+
 ---
 
 ## 5. Come usarlo (esempi di prompt)
@@ -244,6 +297,10 @@ Dentro Claude Code, `/mcp` mostra lo stato e i tool.
 - *"Fai un Reel su un caffè a Roma la domenica mattina usando video Pexels, voce un po' più lenta
   (-5%), sottotitoli in alto."* → `crea_reel` con `parole_chiave="coffee cup morning rome"`,
   `velocita="-5%"`, `stile_sottotitoli={"posizione": "alto"}`.
+- *"Fai un Reel di 10 secondi di presentazione: Camilla in primo piano dice 'A little
+  introduction… I'm Camilla', poi lei con un caffè, un bouquet, lei alla finestra, e il nome alla
+  fine. Testo sul video: 'Some people collect things. I collect beautiful little moments.'"* →
+  `anima_foto_parlante` sul primo piano, poi `crea_reel_storyboard` con la clip come prima scena.
 - Flusso a passi, per avere più controllo: `crea_voce` → correggi a mano il `.srt` se serve →
   `elenca_media_locali` → `assembla_reel` passando il `.srt` corretto.
 
@@ -270,7 +327,8 @@ python -m pytest -v          # un test per riga, con il nome
 | `test_media.py` | scelta della variante video giusta, filtro verticali Pixabay, chiave rifiutata, cache download, filtro cartella locale | no | no (requests simulato) |
 | `test_montaggio.py` | Reel reale: 1080x1920, H.264/AAC, 30 fps, durata = audio + 0,4 s; percorsi con spazi e apostrofi; errori FFmpeg leggibili | sì | no |
 | `test_pipeline.py` | flusso completo `crea_voce` / `crea_reel` con edge-tts finto | sì | no |
-| `test_server.py` | gli 8 tool sono registrati con descrizione; gli errori arrivano a Claude in chiaro | no | no |
+| `test_storyboard.py` | Reel a scene: durate, tempi dei testi, schermata finale, traccia audio anche senza voce; collegamento con un SadTalker finto | sì | no |
+| `test_server.py` | i 10 tool sono registrati con descrizione; gli errori arrivano a Claude in chiaro | no | no |
 | `test_stdio.py` | avvia davvero `python reel_server.py` e ci parla con il client MCP ufficiale, come Claude Desktop | no | no |
 
 Le *fixture* in `tests/conftest.py` preparano l'ambiente di ogni test: una cartella temporanea al

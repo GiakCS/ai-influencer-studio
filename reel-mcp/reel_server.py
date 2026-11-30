@@ -37,6 +37,8 @@ mcp = _Server(
         "Flusso tipico: scrivi uno script parlato breve (15-45 secondi, circa 2,5 parole al secondo), "
         "poi usa crea_reel. Per più controllo: crea_voce -> cerca_media / elenca_media_locali -> "
         "assembla_reel. Le parole chiave per Pexels/Pixabay funzionano meglio in inglese. "
+        "Per un Reel in cui Camilla si muove e parla: anima_foto_parlante sul primo piano, poi "
+        "crea_reel_storyboard con la clip come prima scena, le altre scene, il testo e la schermata finale. "
         "Lo script parlato va nella lingua della voce scelta (la voce di default è inglese). "
         "Se qualcosa non va, chiama stato_configurazione."
     ),
@@ -179,6 +181,62 @@ async def crea_reel(
             nome or None, voce, velocita, sottotitoli, stile_sottotitoli, musica or None, volume_musica,
             firma,
         )
+    except ReelError as exc:
+        raise _errore_leggibile(exc) from exc
+
+
+@mcp.tool()
+async def anima_foto_parlante(
+    foto: str,
+    testo: str = "",
+    audio: str = "",
+    nome: str = "",
+    voce: str = VOCE_DEFAULT,
+    velocita: str = "+0%",
+    movimento_testa: bool = False,
+) -> dict:
+    """Fa parlare Camilla: da una foto (meglio un primo piano frontale) e una frase crea una
+    clip in cui labbra, sguardo e testa si muovono in sincrono con la voce (SadTalker, gratis).
+
+    - testo: la frase da dire (la voce viene generata con edge-tts), OPPURE
+    - audio: un file audio già pronto.
+    - movimento_testa: False = testa quasi ferma (più naturale sulla foto intera).
+    Lento su PC senza GPU NVIDIA (alcuni minuti). Usa la clip come prima scena di
+    crea_reel_storyboard."""
+    try:
+        return await pipeline.anima_foto_parlante(carica_config(), foto, testo, audio, nome or None,
+                                                  voce, velocita, movimento_testa)
+    except ReelError as exc:
+        raise _errore_leggibile(exc) from exc
+
+
+@mcp.tool()
+def crea_reel_storyboard(
+    scene: list[dict],
+    nome: str = "",
+    voce_file: str = "",
+    voce_dalla_scena: int = 1,
+    schermata_finale: dict | None = None,
+    musica: str = "",
+    volume_musica: float = 0.15,
+    posizione_testo: str = "alto",
+    firma: str | None = None,
+) -> dict:
+    """Monta un Reel narrativo breve (es. 8-12 s) scena per scena, con testo sul video e
+    schermata finale con il nome.
+
+    - scene: lista ordinata di {"media": "percorso foto o video", "secondi": 2.0,
+      "testo": "testo sul video (facoltativo)", "effetto": "zoom_in"|"zoom_out"|"nessuno"}.
+      Per un video senza "secondi" si usa tutta la sua durata (es. la clip parlata).
+    - voce_file: audio da usare (es. quello restituito da anima_foto_parlante);
+      voce_dalla_scena: in quale scena parte (1 = dall'inizio).
+    - schermata_finale: {"titolo": "Camilla", "sottotitolo": "...", "secondi": 2,
+      "colore_sfondo": "#F4ECE1", "colore_testo": "#5B4636"}. Omessa = nessuna.
+    - posizione_testo: "alto" o "basso". firma: come in assembla_reel."""
+    try:
+        return pipeline.crea_reel_storyboard(carica_config(), scene, nome or None, voce_file,
+                                             voce_dalla_scena, schermata_finale, musica,
+                                             volume_musica, posizione_testo, firma)
     except ReelError as exc:
         raise _errore_leggibile(exc) from exc
 

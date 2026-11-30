@@ -197,5 +197,77 @@ def stato(cfg: Config) -> dict:
         "pexels": "chiave impostata" if cfg.pexels_api_key else "manca PEXELS_API_KEY",
         "pixabay": "chiave impostata" if cfg.pixabay_api_key else "manca PIXABAY_API_KEY",
         "voce_default": VOCE_DEFAULT,
+        "sadtalker": __import__("reel.parlato", fromlist=["x"]).sadtalker_disponibile(),
         "firma_default": FIRMA_DEFAULT or "nessuna (imposta REEL_FIRMA)",
     }
+
+
+# ------------------------------------------------------------- foto parlante e storyboard
+
+
+async def anima_foto_parlante(
+    cfg: Config,
+    foto: str,
+    testo: str = "",
+    audio: str = "",
+    nome: str | None = None,
+    voce_nome: str = VOCE_DEFAULT,
+    velocita: str = "+0%",
+    movimento_testa: bool = False,
+) -> dict:
+    """Camilla che pronuncia una frase: voce (edge-tts, se passi il testo) + SadTalker."""
+    from . import parlato
+
+    progetto = nome_progetto(nome)
+    if testo:
+        v = await voce.sintetizza(testo, cfg.cartella_lavoro / progetto / "voce.mp3", voce_nome, velocita)
+        percorso_audio = v.audio
+    elif audio:
+        percorso_audio = Path(audio).expanduser()
+    else:
+        raise ReelError("Passa il 'testo' da far dire a Camilla oppure un file 'audio'.")
+    clip = parlato.anima_foto(Path(foto).expanduser(), percorso_audio,
+                              cfg.cartella_lavoro / progetto / "parlato.mp4", cfg, movimento_testa)
+    return {"clip": str(clip), "audio": str(percorso_audio),
+            "durata_s": round(montaggio.durata(clip, cfg), 2)}
+
+
+def crea_reel_storyboard(
+    cfg: Config,
+    scene: list[dict],
+    nome: str | None = None,
+    voce_file: str = "",
+    voce_dalla_scena: int = 1,
+    schermata_finale: dict | None = None,
+    musica: str = "",
+    volume_musica: float = 0.15,
+    posizione_testo: str = "alto",
+    firma: str | None = None,
+) -> dict:
+    """Reel a scene: ogni scena è {"media": percorso, "secondi": 2, "testo": "...", "effetto": "zoom_in"}.
+    voce_dalla_scena è 1-based (1 = la voce parte con la prima scena)."""
+    from .storyboard import Scena, SchermataFinale, monta_storyboard
+
+    if not scene:
+        raise ReelError("Passa almeno una scena.")
+    lista = []
+    for i, s in enumerate(scene, start=1):
+        if "media" not in s:
+            raise ReelError(f"Alla scena {i} manca 'media' (il percorso di una foto o di un video).")
+        lista.append(Scena(
+            media=Path(s["media"]).expanduser(),
+            secondi=float(s["secondi"]) if s.get("secondi") else None,
+            testo=str(s.get("testo", "")),
+            effetto=str(s.get("effetto", "zoom_in" if i % 2 else "zoom_out")),
+            inizio_clip=float(s.get("inizio_clip", 0)),
+        ))
+    finale = SchermataFinale(**schermata_finale) if schermata_finale else None
+    progetto = nome_progetto(nome)
+    esito = monta_storyboard(
+        lista, cfg.cartella_output / f"{progetto}.mp4", cfg, finale=finale,
+        voce=Path(voce_file).expanduser() if voce_file else None,
+        voce_dalla_scena=max(voce_dalla_scena - 1, 0),
+        musica=Path(musica).expanduser() if musica else None, volume_musica=volume_musica,
+        posizione_testo=posizione_testo, firma=FIRMA_DEFAULT if firma is None else firma,
+    )
+    return {"reel": str(esito.video), "durata_s": esito.durata, "scene": esito.scene}
