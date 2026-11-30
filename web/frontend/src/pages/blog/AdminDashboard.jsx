@@ -8,6 +8,7 @@ import {
 } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { AdminGuard } from '../../components/blog/AdminGuard';
+import { InstagramShareButton } from '../../components/blog/InstagramShareButton';
 
 const PostRow = ({ post, onPublish, onUnpublish, onDelete, onSaveCaption }) => {
   const [editing, setEditing] = useState(false);
@@ -49,6 +50,7 @@ const PostRow = ({ post, onPublish, onUnpublish, onDelete, onSaveCaption }) => {
           ) : (
             <button onClick={() => onUnpublish(post.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-[#5C5A58] hover:text-[#2C2A29]"><EyeOff size={12} /> Rimetti in bozza</button>
           )}
+          {!isDraft && <InstagramShareButton post={post} />}
           <button onClick={remove} className="inline-flex items-center gap-1 text-xs font-semibold text-[#D17A58] hover:underline"><Trash2 size={12} /> Elimina</button>
         </div>
       </div>
