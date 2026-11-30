@@ -56,6 +56,7 @@ export const blogPortraitUrl = '/api/blog/portrait';
 
 export const blogAdminMe = () => client.get('/blog/admin/me').then(data);
 export const blogAdminMediaUrl = (imageId) => `/api/blog/admin/media/${imageId}`;
+export const blogInstagramPhotoUrl = (postId) => `/api/blog/admin/posts/${postId}/instagram.jpg`;
 export const getBlogDrafts = () => client.get('/blog/admin/drafts').then(data);
 export const getBlogAllPosts = () => client.get('/blog/admin/posts').then(data);
 export const getBlogStatus = () => client.get('/blog/admin/status').then(data);

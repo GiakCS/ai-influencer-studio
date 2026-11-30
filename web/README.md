@@ -32,6 +32,19 @@ Generazione: ogni giorno alle `BLOG_DAILY_HOUR` (fuso `BLOG_TIMEZONE`) vengono c
 `BLOG_DAILY_COUNT` bozze se `BLOG_SCHEDULER_ENABLED=true`. Ogni bozza = scena di vita a Roma
 (`app/blog_gen.py`) + foto Gemini con la cover del personaggio come riferimento + didascalia Gemini.
 
+## Condividere su Instagram
+
+Nessuna API Meta e nessuna configurazione: nella scheda **Pubblicati** dell'admin ogni post ha il
+pulsante *Instagram*.
+
+- **Dal telefono** si apre il menu di condivisione con la foto: scegli Instagram.
+- **Dal computer** la foto viene scaricata.
+- In entrambi i casi la didascalia è già negli appunti: in Instagram incollala e attiva l'etichetta IA
+  (*Impostazioni avanzate*).
+
+La foto arriva da `GET /api/blog/admin/posts/<id>/instagram.jpg` (solo admin), ritagliata al centro in
+4:5 (`app/instagram.py`): le foto generate sono 3:4, più alte di quanto il feed accetti.
+
 ## Deploy su Railway
 
 Tutto si configura dal pannello di Railway: il vecchio file `railway.json` (Config as Code) è

@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from . import blog_gen, image_gen
+from . import blog_gen, image_gen, instagram
 from . import db as database
 from .config import settings
 from .security import current_user
@@ -173,6 +173,20 @@ async def admin_media(image_id: str, _: dict = Depends(require_blog_admin)):
     if not doc:
         raise HTTPException(status_code=404, detail="Immagine non trovata")
     return Response(content=bytes(doc["data"]), media_type=doc.get("mime", "image/jpeg"), headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get("/admin/posts/{post_id}/instagram.jpg")
+async def admin_instagram_photo(post_id: str, _: dict = Depends(require_blog_admin)):
+    """Foto del post ritagliata per il feed: l'admin la condivide a mano su Instagram."""
+    post = await _post_or_404(post_id)
+    doc = await database.db.images.find_one({"id": post["image_id"], "kind": "blog"})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Immagine non trovata")
+    return Response(
+        content=instagram.fit_for_instagram(bytes(doc["data"])), media_type="image/jpeg",
+        headers={"Content-Disposition": f'attachment; filename="instagram-{post_id}.jpg"',
+                 "Cache-Control": "private, max-age=3600"},
+    )
 
 
 @router.get("/admin/status")
